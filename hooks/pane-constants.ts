@@ -32,14 +32,11 @@ export const STOP_HIT = '\u00a0'.repeat(2)
 /** Cells the blank Stop button's right edge sits left of the drawn key's: the button's own padding, measured on the desktop (2026-10-24). */
 export const STOP_PAD_CELLS = 1
 
-/** The cells one corner button and its gap take, to set the tip left of them all: an overestimate, so the tip never runs into them. */
-export const ACTION_CELLS = 5
+/** Rows the button tip sits above the buttons' own row: clear of the drawn backgrounds, over the card's text like a tooltip. */
+export const TIP_ROWS = 2
 
 /** The gap between two corner buttons: one cell, about 10 px on the desktop. */
 export const ACTION_GAP = 1
-
-/** A corner button's background: a gray that lets the card show through, so it reads on light and dark cards. */
-export const ACTION_FILL = 'rgba(128, 128, 128, 0.16)'
 
 /** Cells the todo search box keeps before the buttons beside it wrap to the next line: room for the box and its Search key. */
 export const SEARCH_MIN_CELLS = 24

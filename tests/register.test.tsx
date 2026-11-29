@@ -362,7 +362,7 @@ test('ticket view: an open ticket sends itself to Claude once and asks for statu
   const status = 'ticket-status-OPEN.md-ship the new parser'
   const svgs = async () => JSON.stringify(await ui.findAll({ type: 'Svg' }))
   expect((await ui.find({ key: ticket }))?.text).toContain('\u22D9')
-  expect(JSON.stringify(await ui.findAll({ type: 'Text' }))).toContain('Send to Claude')
+  expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Send to Claude')
   expect(await svgs()).toContain('Ship the new parser')
   // the status button is on every ticket, before and after a send.
   expect((await ui.find({ key: status }))?.text).toContain('?')
@@ -379,7 +379,7 @@ test('ticket view: an open ticket sends itself to Claude once and asks for statu
   expect(sent[1]).toBe(statusPrompt('.claude_todo/OPEN.md', 'Ship the new parser'))
   const working = 'ticket-status-OPEN.md-build the release notes'
   expect((await ui.find({ key: working }))?.text).toContain('?')
-  expect(JSON.stringify(await ui.findAll({ type: 'Text' }))).toContain('Ask Claude for a status update')
+  expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Ask Claude for a status update')
   await ui.press({ key: working })
   expect(sent[2]).toBe(statusPrompt('.claude_todo/OPEN.md', 'Build the release notes'))
   expect(sent.length).toBe(3)
@@ -520,16 +520,15 @@ test('the X button closes a ticket as done and notes on its line the date, that 
   expect(buttons).toContain('ticket-close-OPEN.md-#t1')
   expect(buttons).toContain('ticket-close-OPEN.md-#t2')
   expect(buttons).toContain('"plain":true')
-  // each button sits on its own small background, and the row's gap is one cell.
+  // each button sits centered on its own rounded background, one drawing of one size for every button.
   const boxes = JSON.stringify(await ui.findAll({ type: 'Box' }))
   expect(boxes).toContain('ticket-bg-close-OPEN.md-#t1')
-  expect(boxes).toContain('"backgroundColor":"rgba(128, 128, 128, 0.16)"')
-  // no border, which would add a cell on each side and make each button as large as a native one.
-  const backs = (await ui.findAll({ type: 'Box' })).map(box => JSON.stringify(box)).filter(box => box.includes('ticket-bg-'))
-  expect(backs.length).toBeGreaterThan(0)
-  for (const back of backs) {
-    expect(back).not.toContain('borderStyle')
-  }
+  const chips = (await ui.findAll({ type: 'Svg' })).map(svg => JSON.stringify(svg)).filter(svg => svg.includes('aria-label=\\"Button\\"'))
+  expect(chips.length).toBeGreaterThanOrEqual(2)
+  expect(new Set(chips.map(chip => chip.replace(/"key":"[^"]*"/, ''))).size).toBe(1)
+  expect(chips[0]).toContain('rx=\\"6\\"')
+  // the tip is drawn whole, not cut to fit beside the buttons.
+  expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Close: no further action needed')
   await ui.press({ key: 'ticket-close-OPEN.md-#t2' })
   expect(files['/repo/.claude_todo/OPEN.md']).toMatch(/^- \[ \] #T1 Review the copy\n- \[x\] #T2 Check the invoice \(closed by the user \d{4}-\d{2}-\d{2}: no further action needed\)$/)
   // A done ticket has no X.

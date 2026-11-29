@@ -520,6 +520,10 @@ test('the X button closes a ticket as done and notes on its line the date, that 
   expect(buttons).toContain('ticket-close-OPEN.md-#t1')
   expect(buttons).toContain('ticket-close-OPEN.md-#t2')
   expect(buttons).toContain('"plain":true')
+  // each button sits on its own small background, and the row's gap is one cell.
+  const boxes = JSON.stringify(await ui.findAll({ type: 'Box' }))
+  expect(boxes).toContain('ticket-bg-close-OPEN.md-#t1')
+  expect(boxes).toContain('"backgroundColor":"rgba(128, 128, 128, 0.16)"')
   await ui.press({ key: 'ticket-close-OPEN.md-#t2' })
   expect(files['/repo/.claude_todo/OPEN.md']).toMatch(/^- \[ \] #T1 Review the copy\n- \[x\] #T2 Check the invoice \(closed by the user \d{4}-\d{2}-\d{2}: no further action needed\)$/)
   // A done ticket has no X.

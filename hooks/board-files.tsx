@@ -17,7 +17,7 @@ import { boardHead, boardWidth, cardWidth, fileCards, isTicketLong, listRowHeigh
 import { boardTargets, columnPx, columnsThatFit, itemChipId, MIN_TICKET_PX, rowsOf, searchTodo, TICKET_GAP_PX, ticketColumns, todoLedger } from './view-model'
 import { claimTickets } from './orchestrator-tickets'
 import { nowSync } from './pane-clock'
-import { ACTION_BOTTOM, ACTION_CELLS, ACTION_RIGHT, CELL_PX, ITEMS_SHOWN } from './pane-constants'
+import { ACTION_BOTTOM, ACTION_CELLS, ACTION_FILL, ACTION_GAP, ACTION_RIGHT, CELL_PX, ITEMS_SHOWN } from './pane-constants'
 import { redraw } from './pane-redraw'
 import { presenceRoot } from './peer-sync'
 import { S, expandedFiles, hiddenCategories, layout, openText, sentTickets } from './state'
@@ -138,16 +138,19 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
             </Box>
           ))}
           {actions.length > 0 && (
-            <Box position="absolute" right={ACTION_RIGHT} bottom={ACTION_BOTTOM} flexDirection="row" gap={2}>
+            <Box position="absolute" right={ACTION_RIGHT} bottom={ACTION_BOTTOM} flexDirection="row" gap={ACTION_GAP}>
               {actions.map(action => (
-                // Plain: the glyph alone, with no button frame, so the row takes less room on the card.
-                <Button
-                  key={keyText(action === SEND_ACTION ? `ticket-${item.file ?? file.name}-${item.key}` : `ticket-${action.name}-${item.file ?? file.name}-${item.key}`)}
-                  label={action.glyph}
-                  plain
-                  hover={{ scope: sendScope(`${action.name}:${sentKey}`), bold: true }}
-                  onPress={() => press(action)}
-                />
+                // Plain: the glyph with no native frame, so the row takes less room on the card. Its own small
+                // background is a Box: a gray that lets the card show through, so it reads on light and dark cards.
+                <Box key={keyText(`ticket-bg-${action.name}-${item.file ?? file.name}-${item.key}`)} backgroundColor={ACTION_FILL} borderStyle="round" borderColor={ACTION_FILL}>
+                  <Button
+                    key={keyText(action === SEND_ACTION ? `ticket-${item.file ?? file.name}-${item.key}` : `ticket-${action.name}-${item.file ?? file.name}-${item.key}`)}
+                    label={action.glyph}
+                    plain
+                    hover={{ scope: sendScope(`${action.name}:${sentKey}`), bold: true }}
+                    onPress={() => press(action)}
+                  />
+                </Box>
               ))}
             </Box>
           )}

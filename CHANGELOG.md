@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.6
+
+### Changes
+
+- Each ticket button has a small gray background again, and the buttons sit closer, one cell (about 10 px) apart.
+
+### Fixes
+
+- A ticket button's hover tip no longer runs into the first button.
+
 ## 1.1.5
 
 ### Changes

@@ -8,8 +8,8 @@ import { setRows } from './agent-rows'
 import { offerIds } from './id-claims'
 import { stillOpenLine } from './orchestrator-tickets'
 import { redraw } from './pane-redraw'
-import { forgetTold, noteEnds, pendingNotes, queuedNotes, restoreTold } from './pending-notes'
-import { S, endedHere } from './state'
+import { forgetTold, noteEnds, pendingNotes, queuedNotes, restoreTold, retractEnd } from './pending-notes'
+import { S, endedHere, waitingHere } from './state'
 import { followSessionFolder } from './todo-folders'
 import { scan } from './todo-scan'
 import { loadToldNotes, saveToldNotes } from './told-store'
@@ -17,9 +17,31 @@ import { loadToldNotes, saveToldNotes } from './told-store'
 export async function onPromptSubmit($: EngineInterface, e: PromptSubmitInput, next: Next<'prompt.submit', PromptSubmitInput, PromptSubmitResult, { 'prompt.submit': PromptSubmitInput }>, isRules: boolean) {
   if (e.origin?.kind === 'task-notification') {
     const ended = notifiedEnd(e.text)
-    if (ended !== undefined) {
+    if (ended?.isInterim === true) {
+      // Not an end: the agent waits on background work of its own and resumes. Its row is
+      // live again as `waiting`, over a list that says `completed`, and its ended note is taken back
+      // until its final end.
+      if (S.agentRows.some(row => row.id === ended.id && row.status !== 'failed' && row.status !== 'killed')) {
+        waitingHere.add(ended.id)
+        endedHere.delete(ended.id)
+        retractEnd(ended.id)
+        setRows(
+          S.agentRows.map(row => {
+            if (row.id !== ended.id) {
+              return row
+            }
+            const { idleSince: _, endedAt: __, ...live } = row
+
+            return { ...live, status: 'waiting' }
+          }),
+        )
+        redraw($)
+      }
+    } else if (ended !== undefined) {
+      waitingHere.delete(ended.id)
       // A background agent's notification carries its task ID, which is its agent ID: its row
       // takes the status it reports, also over an `ended` row.
+      // A held `waiting` row counts as live, and a row the list set `completed` while it waited takes the final end too.
       if (S.agentRows.some(row => row.id === ended.id && (row.status === 'ended' || !isEnded(row.status)))) {
         const old = S.agentRows
         setRows(S.agentRows.map(row => (row.id === ended.id ? { ...row, status: ended.status, endedAt: row.endedAt ?? S.clockMs } : row)))

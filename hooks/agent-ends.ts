@@ -38,12 +38,23 @@ export function unlistedEnds(rows: readonly { id: string; status: AgentRowStatus
 
 const NOTIFIED_ENDS: Record<string, AgentRowStatus> = { completed: 'completed', failed: 'failed', killed: 'killed', stopped: 'killed', timeout: 'failed', timed_out: 'failed' }
 
-/** The task ID and end status a task notification reports; none when it reports no end. A background agent's task ID is its agent ID. */
-export function notifiedEnd(text: string): { id: string; status: AgentRowStatus } | undefined {
+/**
+ * The words of a background agent's notification when its turn ended while background work it
+ * started still runs: the engine reports `completed`, but the agent resumes when that work
+ * reports, and the same task ID notifies again.
+ */
+const INTERIM = /background work of its own still running|is waiting on its own background work/i
+
+/**
+ * The task ID and end status a task notification reports; none when it reports no end. A background
+ * agent's task ID is its agent ID. `isInterim` marks a `completed` that is not the end: the agent
+ * waits on its own background work.
+ */
+export function notifiedEnd(text: string): { id: string; status: AgentRowStatus; isInterim: boolean } | undefined {
   const id = /<task-id>\s*([^<\s]+)\s*<\/task-id>/.exec(text)?.[1]
   const word = (/<status>\s*([^<\s]+)\s*<\/status>/.exec(text)?.[1] ?? '').toLowerCase()
   // An own key only: `constructor` or `__proto__` in the text would give the row a function as its status.
   const status = Object.hasOwn(NOTIFIED_ENDS, word) ? NOTIFIED_ENDS[word] : undefined
 
-  return id === undefined || status === undefined ? undefined : { id, status }
+  return id === undefined || status === undefined ? undefined : { id, status, isInterim: status === 'completed' && INTERIM.test(text) }
 }

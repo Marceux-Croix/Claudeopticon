@@ -22,7 +22,7 @@ import { loadAgents } from './kept-store'
 import { CLOCK_MS } from './pane-constants'
 import { redraw } from './pane-redraw'
 import { noteEnds } from './pending-notes'
-import { S, claimCheckedAt, cutRowIds, endedHere, loadedGroups, matchFailures, matchedAgents, namedAt, nudgedAgents, orchTickets, pendingTokens, pendingTools, seenTurns, sortTries, stepModels } from './state'
+import { S, claimCheckedAt, cutRowIds, endedHere, loadedGroups, matchFailures, matchedAgents, namedAt, nudgedAgents, orchTickets, pendingTokens, pendingTools, seenTurns, sortTries, stepModels, waitingHere } from './state'
 import { showToast } from './toasts'
 import { readUsage } from './token-burn'
 
@@ -52,6 +52,7 @@ export async function stopAgent($: EngineInterface, id: string): Promise<void> {
     const old = S.agentRows
     setRows(S.agentRows.map(one => (one.id === row.id ? { ...one, status: 'killed', endedAt: one.endedAt ?? S.clockMs } : one)))
     endedHere.add(row.id)
+    waitingHere.delete(row.id)
     noteEnds(old, S.agentRows)
     try {
       // Every stored description is already hidden; the toast checks again, so no path can show one.
@@ -111,9 +112,10 @@ export async function refreshAgents($: EngineInterface, isForced = false): Promi
     }
     const listedState = info.status as AgentRowStatus
     // A row this session ended (a Stop, a notification) keeps its end over a list that still says live; an ended status from the list is taken.
-    const state = row !== undefined && endedHere.has(info.id) && isEnded(row.status) && !isEnded(listedState) ? row.status : listedState
+    const state = row !== undefined && endedHere.has(info.id) && isEnded(row.status) && !isEnded(listedState) ? row.status : heldState(info.id, listedState)
     // The description is drawn as the card title, stored and toasted: its secrets are hidden first.
     const description = hideSecretLines(info.description || row?.description || info.name || info.id)
+    const isHeld = state === 'waiting' && listedState === 'completed'
     known.set(info.id, {
       id: info.id,
       description,
@@ -124,7 +126,7 @@ export async function refreshAgents($: EngineInterface, isForced = false): Promi
       endedAt: isEnded(state) ? (row?.endedAt ?? time) : undefined,
       toolCalls: row?.toolCalls ?? 0,
       ...(row?.tokens === undefined ? {} : { tokens: row.tokens }),
-      ...(row?.idleSince === undefined ? {} : { idleSince: row.idleSince }),
+      ...(row?.idleSince === undefined || isHeld ? {} : { idleSince: row.idleSince }),
       doing: row?.doing,
       brief: row?.brief ?? normalize(hideSecretLines(description)),
       ...(row?.progress === undefined ? {} : { progress: row.progress }),
@@ -192,12 +194,29 @@ export async function refreshAgents($: EngineInterface, isForced = false): Promi
 function pruneAgentState(): void {
   const rowIds = new Set(S.agentRows.map(row => row.id))
   const isAgent = (id: string) => rowIds.has(id) || cutRowIds.has(id)
-  for (const held of [claimCheckedAt, matchedAgents, matchFailures, stepModels, nudgedAgents, pendingTokens, endedHere, slotPins]) {
+  for (const held of [claimCheckedAt, matchedAgents, matchFailures, stepModels, nudgedAgents, pendingTokens, endedHere, waitingHere, slotPins]) {
     pruneTo(held, isAgent)
   }
   pruneTo(seenTurns, key => isTurnKept(key, isAgent))
   pruneTo(namedAt, key => orchTickets.has(key))
   pruneTo(sortTries, bookKeep())
+}
+
+/**
+ * The status a listed agent's row takes: `waiting` over a listed `completed` while its notification
+ * said it waits on background work of its own. A listed failure or stop ends the hold.
+ */
+function heldState(id: string, listed: AgentRowStatus): AgentRowStatus {
+  if (!waitingHere.has(id)) {
+    return listed
+  }
+  if (listed === 'failed' || listed === 'killed') {
+    waitingHere.delete(id)
+
+    return listed
+  }
+
+  return listed === 'completed' ? 'waiting' : listed
 }
 
 /** Starts the one model match for each live agent that has not had it. */

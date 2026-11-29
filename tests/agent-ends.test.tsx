@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { notifiedEnd, UNLISTED_MS, unlistedEnds } from '../hooks/agent-ends'
 
 test('a task notification reports an ID and an end status; other messages report none', () => {
-  expect(notifiedEnd('<task-notification><task-id>b1</task-id><status>completed</status></task-notification>')).toEqual({ id: 'b1', status: 'completed' })
+  expect(notifiedEnd('<task-notification><task-id>b1</task-id><status>completed</status></task-notification>')).toEqual({ id: 'b1', status: 'completed', isInterim: false })
   expect(notifiedEnd('<task-id>m1</task-id><status>stopped</status>')?.status).toBe('killed')
   expect(notifiedEnd('<task-id>m1</task-id><event>line</event>')).toBeUndefined()
 })
@@ -58,5 +58,12 @@ test('a task notification whose status is an Object prototype key reports no end
   // State 2: the case fold the lookup makes cannot reach one either.
   expect(notifiedEnd('<task-id>a1</task-id><status>Constructor</status>')).toBeUndefined()
   // State 3: a real end next to it still counts.
-  expect(notifiedEnd('<task-id>a1</task-id><status>Timed_Out</status>')).toEqual({ id: 'a1', status: 'failed' })
+  expect(notifiedEnd('<task-id>a1</task-id><status>Timed_Out</status>')).toEqual({ id: 'a1', status: 'failed', isInterim: false })
+})
+
+test('a completed notification that waits on background work of its own is interim', () => {
+  const note = '<task-id>a1</task-id><status>completed</status><summary>Agent "x" is waiting on its own background work</summary><note>This agent stopped with background work of its own still running.</note>'
+  expect(notifiedEnd(note)).toEqual({ id: 'a1', status: 'completed', isInterim: true })
+  expect(notifiedEnd('<task-id>a1</task-id><status>completed</status>')?.isInterim).toBe(false)
+  expect(notifiedEnd('<task-id>a1</task-id><status>failed</status><note>background work of its own still running</note>')?.isInterim).toBe(false)
 })

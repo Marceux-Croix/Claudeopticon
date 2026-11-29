@@ -48,6 +48,23 @@ export function queuedNotes(): string[] {
 /** Notes about ended agents, waiting for Claude. Cleared with the other pending notes. */
 let pendingEnded: string[] = []
 
+/** The ended note queued for each agent, by agent ID, so an end found to be interim can take it back. */
+const endedNoteOf = new Map<string, string>()
+
+/**
+ * Takes back the ended note of an agent whose end turned out to be interim: it waits on
+ * background work of its own and resumes. Its final end is noted again.
+ */
+export function retractEnd(id: string): void {
+  nudgedAgents.delete(id)
+  const note = endedNoteOf.get(id)
+  endedNoteOf.delete(id)
+  const at = note === undefined ? -1 : pendingEnded.indexOf(note)
+  if (at >= 0) {
+    pendingEnded = [...pendingEnded.slice(0, at), ...pendingEnded.slice(at + 1)]
+  }
+}
+
 /**
  * Queues one note for each agent that went from live to ended between `before` and `after`, when
  * tickets it worked on are still open or in progress. The links are read as for a live agent, since
@@ -63,7 +80,9 @@ export function noteEnds(before: readonly AgentRow[], after: readonly AgentRow[]
     const found = linkOne(S.todoFiles, { ...row, status: 'running' })
     if (found.length > 0) {
       const how = row.status === 'completed' ? 'finished' : `ended (${row.status})`
-      pendingEnded = [...pendingEnded, endedNote(agentLabel(index), how, found.map(link => link.item))]
+      const note = endedNote(agentLabel(index), how, found.map(link => link.item))
+      endedNoteOf.set(row.id, note)
+      pendingEnded = [...pendingEnded, note]
     }
   })
 }

@@ -52,7 +52,7 @@ Each file in `hooks/` has one responsibility. `hooks.json` loads only `register.
 | `claim-score.ts` | How well a claim names an item, and the best item per claim |
 | `claim-keeping.ts` | Which ticket claims stay when a scan did not find them |
 | `links.ts` | The links of agents to todo items |
-| `agent-ends.ts` | The ended states, the unlisted timeout, the end in a task notification |
+| `agent-ends.ts` | The ended states, the unlisted timeout, the end in a task notification, and an interim stop that waits on background work |
 | `row-equality.ts` | Value equality of agent rows |
 | `kept-records.ts` | The store limits, session list and pruning steps, and the readers that check each stored value |
 | `token-usage.ts` | The tokens of one model request, the stored session total, and the key of a counted turn (`turnKey`, `isTurnKept`) |

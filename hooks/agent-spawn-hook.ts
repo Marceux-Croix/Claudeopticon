@@ -9,7 +9,7 @@ import { normalize } from './normalize'
 import { hideSecretLines } from './secrets'
 import { matchNewAgents, refreshAgents } from './agent-refresh'
 import { setRows } from './agent-rows'
-import { S, endedHere, matchFailures, matchedAgents, nudgedAgents } from './state'
+import { S, endedHere, matchFailures, matchedAgents, nudgedAgents, waitingHere } from './state'
 import { unlessStoreWaits } from './token-burn'
 
 export async function onAgentSpawn($: EngineInterface, e: AgentSpawnInput, next: Next<'agent.spawn', AgentSpawnInput, AgentSpawnResult, { 'agent.spawn': AgentSpawnInput }>, progressTool: string, progressNote: string) {
@@ -38,6 +38,7 @@ export async function onAgentSpawn($: EngineInterface, e: AgentSpawnInput, next:
       matchFailures.delete(id)
       nudgedAgents.delete(id)
       endedHere.delete(id)
+      waitingHere.delete(id)
       matchNewAgents($, [placed])
       // Not awaited while the store is stalled: a store that never answers never holds the Agent tool.
       await unlessStoreWaits(refreshAgents($))

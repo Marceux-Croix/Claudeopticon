@@ -103,6 +103,14 @@ export const matchFailures = new Map<string, Failing>()
  */
 export const endedHere = new Set<string>()
 
+/**
+ * The agents whose notification said they wait on background work of their own: the engine
+ * lists them as `completed`, but they resume. Each row stays `waiting` over a listed `completed`
+ * until a notification without those words ends it, or the list says it failed or was stopped.
+ * In memory only: after a reload the list rules.
+ */
+export const waitingHere = new Set<string>()
+
 /** Tool calls seen since the last refresh, per agent: written in one batch, not one redraw each. */
 export const pendingTools = new Map<string, { calls: number; doing: string }>()
 

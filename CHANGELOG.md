@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2
+
+### Fixes
+
+- A background agent whose turn ended while a background command it started still ran showed as finished: the pane said "All agents finished" and 0 live while the command ran, because Claude Code lists such an agent as `completed`. Its notification says it waits on its own background work and resumes. The mod now reads those words: the agent stays live as **Waiting**, over a list that says `completed`, until a notification without them ends it, or the list says it failed or was stopped.
+- The note that asks Claude to close an ended agent's open tickets came at each of those interim stops. The mod now takes the note back when the stop is interim, and gives it once at the agent's final end.
+
 ## 1.1.1
 
 ### Fixes

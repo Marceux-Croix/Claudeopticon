@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.7
+
+### Fixes
+
+- The ticket buttons are small again: each background is only as large as the button's own hover highlight, a little larger than its glyph. In 1.1.6 a border added a cell on each side, so each button was as large as before and the row ran past the card's left edge.
+
 ## 1.1.6
 
 ### Changes

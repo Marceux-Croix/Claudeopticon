@@ -141,8 +141,8 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
             <Box position="absolute" right={ACTION_RIGHT} bottom={ACTION_BOTTOM} flexDirection="row" gap={ACTION_GAP}>
               {actions.map(action => (
                 // Plain: the glyph with no native frame, so the row takes less room on the card. Its own small
-                // background is a Box: a gray that lets the card show through, so it reads on light and dark cards.
-                <Box key={keyText(`ticket-bg-${action.name}-${item.file ?? file.name}-${item.key}`)} backgroundColor={ACTION_FILL} borderStyle="round" borderColor={ACTION_FILL}>
+                // background is a Box with no border (a border adds a cell on each side,): a gray that lets the card show through, so it reads on light and dark cards.
+                <Box key={keyText(`ticket-bg-${action.name}-${item.file ?? file.name}-${item.key}`)} backgroundColor={ACTION_FILL}>
                   <Button
                     key={keyText(action === SEND_ACTION ? `ticket-${item.file ?? file.name}-${item.key}` : `ticket-${action.name}-${item.file ?? file.name}-${item.key}`)}
                     label={action.glyph}

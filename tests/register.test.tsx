@@ -524,6 +524,12 @@ test('the X button closes a ticket as done and notes on its line the date, that 
   const boxes = JSON.stringify(await ui.findAll({ type: 'Box' }))
   expect(boxes).toContain('ticket-bg-close-OPEN.md-#t1')
   expect(boxes).toContain('"backgroundColor":"rgba(128, 128, 128, 0.16)"')
+  // no border, which would add a cell on each side and make each button as large as a native one.
+  const backs = (await ui.findAll({ type: 'Box' })).map(box => JSON.stringify(box)).filter(box => box.includes('ticket-bg-'))
+  expect(backs.length).toBeGreaterThan(0)
+  for (const back of backs) {
+    expect(back).not.toContain('borderStyle')
+  }
   await ui.press({ key: 'ticket-close-OPEN.md-#t2' })
   expect(files['/repo/.claude_todo/OPEN.md']).toMatch(/^- \[ \] #T1 Review the copy\n- \[x\] #T2 Check the invoice \(closed by the user \d{4}-\d{2}-\d{2}: no further action needed\)$/)
   // A done ticket has no X.

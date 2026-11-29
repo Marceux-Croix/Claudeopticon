@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.10
+
+### Fixes
+
+- Ticket button backgrounds are 26 by 22 px, just larger than the widest button, so no glyph is cut. In 1.1.9 they were 21 by 16 px, smaller than the buttons. The desktop sizes each button's hover highlight to its glyph, so a narrow glyph's highlight is still a little smaller than its background.
+
 ## 1.1.9
 
 ### Fixes

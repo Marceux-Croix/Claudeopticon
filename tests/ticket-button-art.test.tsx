@@ -7,9 +7,10 @@ test('every button background is the same rounded drawing, a little larger than 
   const chip = chipSvg()
   expect(chipSvg()).toEqual(chip)
   expect([chip.width, chip.height]).toEqual([CHIP_W, CHIP_H])
-  expect(chip.source).toContain('rx="4"')
-  // the size of the button's own hover highlight.
-  expect([CHIP_W, CHIP_H]).toEqual([21, 16])
+  expect(chip.source).toContain('rx="5"')
+  // just larger than the widest button's highlight (about 24 by 21), so no glyph is cut.
+  expect(CHIP_W).toBeGreaterThanOrEqual(26)
+  expect(CHIP_H).toBeGreaterThanOrEqual(22)
   expect(chip.alt).not.toBe('')
 })
 

@@ -5,8 +5,8 @@ import { expect, mock, test } from 'claude-code/testing'
 
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Dollar = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Dollar = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 /** A pane over one todo file `PLAN.md` holding `text`; `failRead` makes its read throw. */
 function rig(on: On, text: string, failRead = false) {

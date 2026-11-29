@@ -23,6 +23,8 @@ import { padCard } from '../hooks/todo-cards'
 import { parseTodo } from '../hooks/todo-markdown'
 import type { AgentRow } from '../types'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // Hook cases on the fakes of the first suite.
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
@@ -39,13 +41,13 @@ type TokenUse = { input_tokens: number; output_tokens: number; cache_read_input_
  * A fake model: each turn.step reports the usage given to the step function it returns. Model
  * requests are the one source of every token count, so token cases run steps.
  */
-function fakeSteps(on: Parameters<Parameters<typeof test>[1]>[1]) {
+function fakeSteps(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]) {
   let next: TokenUse | undefined
   on('turn.step', async function* (_$, e) {
     return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', ...(next === undefined ? {} : { usage: next }) } as never
   })
 
-  return async ($: Parameters<Parameters<typeof test>[1]>[0], used: TokenUse, agentId?: string) => {
+  return async ($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0], used: TokenUse, agentId?: string) => {
     next = used
     for await (const _chunk of $.turn.step({ turnId: 't', index: 0, model: 'm', messageCount: 1, ...(agentId === undefined ? {} : { agentId }) } as never)) {
       // A step with no chunks: its result carries the usage.
@@ -62,7 +64,7 @@ test('one pane shows the todo and the agents, and the link between them', async 
   on('fs.list', () => ({ value: [{ name: 'PLAN.md', kind: 'file', size: 1, mtimeMs: 2, isLink: false }] }))
   on('fs.read', () => ({ value: PLAN }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Tests #T2', type: 'general-purpose', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Tests #T2', type: 'general-purpose', status: 'running' }] }) as never)
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   await $.agent.spawn({ prompt: 'Work on #T2', description: 'Tests #T2', subagentType: 'general-purpose' } as never)
   for (const surface of ['terminal', 'desktop'] as const) {
@@ -177,7 +179,7 @@ test('the progress tool answers without running anything beneath it', async ($, 
 test('a prompt that names a label carries the note for the model, one that does not carries none', async ($, on) => {
   mock.clock(on)
   const contexts: (readonly string[] | undefined)[] = []
-  on('agent.list', () => ({ value: [{ id: 'z1', description: 'Verify todo group C', type: 'general-purpose', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'z1', description: 'Verify todo group C', type: 'general-purpose', status: 'running' }] }) as never)
   on('prompt.submit', (_$, e) => {
     contexts.push(e.context)
 
@@ -197,7 +199,7 @@ test('finished agents stay hidden until the button shows them', async ($, on) =>
       { id: 'p', description: 'Live one', type: 'Explore', status: 'running' },
       { id: 'q', description: 'Done one', type: 'Explore', status: 'completed' },
     ],
-  }))
+  }) as never)
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   await $.prompt.submit({ text: 'A1' } as never).catch(() => undefined)
   const ui = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
@@ -391,7 +393,7 @@ test('a new agent is matched to its todo items by the model, and its item blinks
   on('fs.exists', (_$, e) => ({ value: e.path.endsWith('.claude_todo') }))
   on('fs.list', () => ({ value: [{ name: 'OPEN.md', kind: 'file', size: 1, mtimeMs: 1, isLink: false }] }))
   on('fs.read', () => ({ value: '- [~] Cache cleanup: close every open database connection\n- [ ] Something unrelated' }))
-  on('agent.list', () => ({ value: [{ id: 'm1', description: 'Close database connections', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'm1', description: 'Close database connections', type: 'engineer', status: 'running' }] }) as never)
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'm1' }))
   on('model.complete', (_$, e) => {
     asked.push(e.prompt)
@@ -648,7 +650,7 @@ test("an agent's model requests add up to a token count beside its tool calls", 
   mock.clock(on)
   on('fs.exists', () => ({ value: false }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }) as never)
   const used = { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 600_000, cache_creation_input_tokens: 0, model: 'm' }
   on('turn.step', async function* (_$, e) {
     yield { kind: 'stop', stopReason: 'end_turn', usage: used } as never
@@ -724,7 +726,7 @@ test('an agent missing from the engine list ends after a grace period, and its n
 test('an agent first seen in the list, as after a reload, takes its model from its model requests', async ($, on) => {
   mock.clock(on)
   on('fs.exists', () => ({ value: false }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }) as never)
   on('turn.step', async function* (_$, e) {
     return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: null } as never
   })
@@ -755,7 +757,7 @@ test('agent data is kept by session, so a reload shows each agent as it was', as
   })
   on('session.id', () => ({ value: 'sess-1' }) as never)
   on('fs.exists', () => ({ value: false }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }) as never)
   let models = 0
   on('model.complete', () => {
     models += 1
@@ -842,7 +844,7 @@ const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,
  * answers; a trash command named in `failing` exits 1, and one named in `stays` exits 0 but leaves the
  * file. Any other trash command removes the file from `files`, as the real one would.
  */
-function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false }) {
+function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false }) {
   const R = opts.root ?? '/repo'
   const state = { hasNearest: opts.hasNearest, listed: opts.listed }
   const writes: string[] = []
@@ -1109,7 +1111,7 @@ test('a todo folder made after the mod loaded shows at the next scan, as the pri
 const rmCalls = (calls: string[]) => calls.filter(call => call.startsWith('rm'))
 const trashed = (calls: string[]) => calls.filter(call => call.startsWith('/usr/bin/trash ')).sort()
 
-const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
+const open = async ($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]) => {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
 
   return $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
@@ -1344,7 +1346,7 @@ const EMPTIES = (root = '/repo'): Record<string, string> => ({
 })
 
 /** Runs Delete empty todos on a fake repo and returns the calls, the files left and the toasts. */
-async function trashRun($: Parameters<Parameters<typeof test>[1]>[0], on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { root?: string; uname?: string; failing?: string[]; stays?: string[] }) {
+async function trashRun($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0], on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { root?: string; uname?: string; failing?: string[]; stays?: string[] }) {
   mock.clock(on)
   const toasts: string[] = []
   on('ui.toast', (_$, e) => {
@@ -1532,7 +1534,7 @@ test('a central file that cannot be read stops Consolidate and writes nothing', 
 const ORCH_FILE = '- [ ] #T1 Ship the parser\n- [ ] #T2 Review the copy\n- [~] #T3 Check the invoice'
 
 /** A pane over one todo file the test can edit; `edit` is what the main conversation or a helper does to it. */
-function orchSetup($: Parameters<Parameters<typeof test>[1]>[0], on: Parameters<Parameters<typeof test>[1]>[1], store = new Map<string, unknown>()) {
+function orchSetup($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0], on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], store = new Map<string, unknown>()) {
   const state = { file: ORCH_FILE, mtime: 1 }
   const clock = mock.clock(on)
   on('store.get', (_$, e) => ({ value: store.get(e.key) }) as never)
@@ -1545,7 +1547,7 @@ function orchSetup($: Parameters<Parameters<typeof test>[1]>[0], on: Parameters<
   on('fs.exists', (_$, e) => ({ value: e.path.endsWith('.claude_todo') }))
   on('fs.list', () => ({ value: [{ name: 'OPEN.md', kind: 'file', size: 1, mtimeMs: state.mtime, isLink: false }] }))
   on('fs.read', () => ({ value: state.file }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Helper', type: 'general-purpose', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Helper', type: 'general-purpose', status: 'running' }] }) as never)
   on('prompt.submit', (_$, e) => ({ text: e.text }))
   on('turn.complete', () => ({ text: '' }) as never)
   // The edit lands when the Edit tool runs, after the mod's hook has read the board, as in the engine.
@@ -1569,7 +1571,7 @@ function orchSetup($: Parameters<Parameters<typeof test>[1]>[0], on: Parameters<
 }
 
 /** Opens the pane's session as a start would: the scan, then the first agent list, which also loads the kept data. */
-async function begin($: Parameters<Parameters<typeof test>[1]>[0]): Promise<void> {
+async function begin($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]): Promise<void> {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't0', agentId: 'a1' } as never).catch(() => undefined)
 }
@@ -1713,7 +1715,7 @@ test('a stored claim comes back after a reload, and a claim on a ticket that is 
 })
 
 const PROGRESS = 'mcp__claudeopticon__report_progress'
-const orchSvgs = async (ui: Awaited<ReturnType<Parameters<Parameters<typeof test>[1]>[0]['ui']['mount']>>) => (await ui.findAll({ type: 'Svg' })).map(svg => JSON.stringify(svg))
+const orchSvgs = async (ui: { findAll: (query: never) => Promise<readonly unknown[]> }) => (await ui.findAll({ type: 'Svg' } as never)).map(svg => JSON.stringify(svg))
 
 test('report_progress title from the main conversation titles the orchestrator card; a helper\'s title is ignored', async ($, on) => {
   orchSetup($, on)
@@ -2050,7 +2052,7 @@ test('a sub-folder of the repo has its closed tickets archived beside it', async
 })
 
 /** Four open tickets, sorted into Code (#T1, #T2) and Docs (#T3, #T4), and a model that answers `reply`. */
-async function recategorizeSetup($: Parameters<Parameters<typeof test>[1]>[0], on: Parameters<Parameters<typeof test>[1]>[1], reply: () => unknown) {
+async function recategorizeSetup($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0], on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], reply: () => unknown) {
   const clock = mock.clock(on)
   const files: Record<string, string> = {
     '/repo/.claude_todo/TODO.md': ['- [ ] #T1 parser', '- [ ] #T2 lexer', '- [ ] #T3 guide', '- [ ] #T4 faq'].join('\n'),
@@ -2533,7 +2535,7 @@ test('with the rules option off, the prompt carries no next-IDs line', { options
 // ---------------------------------------------------------------- close the work that is done
 
 /** A pane over one todo file the test can edit and one helper whose status it sets; the prompts' contexts are kept. */
-function endSetup($: Parameters<Parameters<typeof test>[1]>[0], on: Parameters<Parameters<typeof test>[1]>[1], file: string) {
+function endSetup($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0], on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], file: string) {
   const state = { file, mtime: 1, status: 'running' }
   const clock = mock.clock(on)
   on('store.get', () => ({ value: undefined }) as never)
@@ -2543,7 +2545,7 @@ function endSetup($: Parameters<Parameters<typeof test>[1]>[0], on: Parameters<P
   on('fs.list', () => ({ value: [{ name: 'OPEN.md', kind: 'file', size: 1, mtimeMs: state.mtime, isLink: false }] }))
   on('fs.read', () => ({ value: state.file }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser #T0026', type: 'general-purpose', status: state.status }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser #T0026', type: 'general-purpose', status: state.status }] }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
   // The edit lands when the Edit tool runs, after the mod's hook has read the board, as in the engine.
   let pending: string | undefined
@@ -2617,7 +2619,7 @@ test('the next prompt names the in-progress tickets the orchestrator claimed, an
 test('side-by-side columns are 10 px apart: a 10 px margin inside each ticket after the first column', async ($, on) => {
   const { edit } = orchSetup($, on)
   await begin($)
-  const wide = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE, props: { ...PANE.props, bodyColumns: 240 } } as never)
+  const wide = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE, props: { ...(PANE.props as object), bodyColumns: 240 } } as never)
   await edit('- [~] #T1 First thing\n- [>] #T2 Second thing\n- [ ] #T3 Third thing')
   await wide.press({ key: 'todo-tickets' })
   await wide.press({ key: 'todo-tickets' })
@@ -2633,7 +2635,7 @@ test('side-by-side columns are 10 px apart: a 10 px margin inside each ticket af
 test('an empty column side by side keeps its share of the width', async ($, on) => {
   const { edit } = orchSetup($, on)
   await begin($)
-  const wide = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE, props: { ...PANE.props, bodyColumns: 240 } } as never)
+  const wide = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE, props: { ...(PANE.props as object), bodyColumns: 240 } } as never)
   await edit('- [>] #T2 Second thing\n- [ ] #T3 Third thing')
   await wide.press({ key: 'todo-tickets' })
   await wide.press({ key: 'todo-tickets' })
@@ -2751,7 +2753,7 @@ test('no view draws a card with nothing in it or with no alt text', async ($, on
   const five = (first: string, second: string) => `- [${first}] #T1 First thing\n- [${second}] #T2 Second thing\n- [~] #T3 Third thing\n- [>] #T4 Fourth thing\n- [ ] #T5 Fifth thing`
   const { edit } = orchSetup($, on)
   await begin($)
-  for (const [name, mount] of [['stacked', PANE], ['side by side', { ...PANE, props: { ...PANE.props, bodyColumns: 240 } }]] as const) {
+  for (const [name, mount] of [['stacked', PANE], ['side by side', { ...PANE, props: { ...(PANE.props as object), bodyColumns: 240 } }]] as const) {
     const ui = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...mount } as never)
     await edit(five('~', '~'))
     for (const view of ['first view', 'second view']) {

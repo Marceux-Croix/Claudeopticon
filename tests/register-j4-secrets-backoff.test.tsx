@@ -3,14 +3,16 @@
 
 import { expect, mock, test } from 'claude-code/testing'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // Secrets in a step, claim or name (124, 134), the
 // Orchestrator call count (125), match retries (126), no-pick matches (131), the book prune (127),
 // store write backoff (128), the cut high-water mark and the base cap (129), a clock set back (130),
 // a throw that may be the items' fault (074), and the two-step clear of dropped sessions (123).
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
-type Ctx = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Ctx = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 const T = { timeoutMs: 300_000 } as never
 const USAGE = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 const PROGRESS = 'mcp__claudeopticon__report_progress'

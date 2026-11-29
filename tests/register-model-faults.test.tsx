@@ -9,7 +9,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Test = Parameters<typeof test>[1]
+type Test = Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>
 type Dollar = Parameters<Test>[0]
 type On = Parameters<Test>[1]
 
@@ -305,7 +305,7 @@ test('an unreadable reply backs off, counts against no item, and a later readabl
   repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'] })
   let isReadable = false
   const readable = assignAll('Code')
-  const prompts = fakeModel(on, (prompt, call) => (isReadable ? readable(prompt, call) : 'not json at all'))
+  const prompts = fakeModel(on, prompt => (isReadable ? readable(prompt) : 'not json at all'))
   await open($)
   // Changed by (I4): 200 s, not 800 s. An item that fails alone SORT_TRIES times is given up for the session (see the I4 block).
   for (let i = 0; i < 20; i += 1) {

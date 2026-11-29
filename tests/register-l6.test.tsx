@@ -17,7 +17,7 @@ const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,
  * answers; a trash command named in `failing` exits 1, and one named in `stays` exits 0 but leaves the
  * file. Any other trash command removes the file from `files`, as the real one would.
  */
-function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false }) {
+function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false }) {
   const R = opts.root ?? '/repo'
   const state = { hasNearest: opts.hasNearest, listed: opts.listed }
   const writes: string[] = []
@@ -117,7 +117,7 @@ function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<s
 
   return { state, writes, calls }
 }
-const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
+const open = async ($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]) => {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
 
   return $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
@@ -196,7 +196,7 @@ for (const [k, p] of Object.entries(PAY)) {
     mock.clock(on)
     on('fs.exists', () => ({ value: false }))
     on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-    on('agent.list', () => ({ value: [{ id: 'a1', description: p, type: p, status: 'running', name: p }] }))
+    on('agent.list', () => ({ value: [{ id: 'a1', description: p, type: p, status: 'running', name: p }] }) as never)
     const contexts: (readonly string[] | undefined)[] = []
     on('prompt.submit', (_$, e) => {
       contexts.push(e.context)

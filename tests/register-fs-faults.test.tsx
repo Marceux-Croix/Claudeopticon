@@ -8,8 +8,8 @@ import { expect, mock, test } from 'claude-code/testing'
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
 type F = { list?: (p: string) => boolean; read?: (p: string) => boolean; write?: (p: string, t: string) => boolean }
-type Ctx = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Ctx = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 /**
  * A fake repo at `/repo` with the given files by absolute path (copied from work.test.tsx, plus
@@ -132,7 +132,7 @@ for (const [label, key, text, faults] of [
     mock.clock(on)
     const files: Record<string, string> = { '/repo/.claude_todo/TODO.md': text }
     let isOn = false
-    const gated: F = { write: faults.write === undefined ? undefined : p => isOn && faults.write(), read: faults.read === undefined ? undefined : p => isOn && faults.read() }
+    const gated: F = { write: faults.write === undefined ? undefined : p => isOn && faults.write!(), read: faults.read === undefined ? undefined : p => isOn && faults.read!() }
     repoWith(on, files, { faults: gated, hasNearest: true, listed: ['.claude_todo/TODO.md'] })
     const toasts = toastsOf(on)
     const ui = await openPane($)
@@ -157,7 +157,8 @@ for (const [label, faults] of [
     mock.clock(on)
     const files: Record<string, string> = { '/repo/.claude_todo/A.md': '- [ ] #T1 a', '/repo/.claude_todo/B.md': '- [ ] #T2 b', '/repo/.claude_todo/E.md': '' }
     let isOn = false
-    const gated: F = { read: faults.read === undefined ? undefined : p => isOn && faults.read(p), list: faults.list === undefined ? undefined : p => isOn && faults.list(p) }
+    const f: F = faults
+    const gated: F = { read: f.read === undefined ? undefined : p => isOn && f.read!(p), list: f.list === undefined ? undefined : p => isOn && f.list!(p) }
     repoWith(on, files, { faults: gated, hasNearest: true, listed: ['.claude_todo/A.md', '.claude_todo/B.md', '.claude_todo/E.md'] })
     const toasts = toastsOf(on)
     const ui = await openPane($)

@@ -3,14 +3,16 @@
 
 import { expect, mock, test } from 'claude-code/testing'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // Claim folders from the common dir alone in every git layout (136), git
 // output that names another folder (150), a symlink at the global `.claude_todo` itself (148), a case change in the
 // `.claude_todo` segment (151) and in `archive/` (152), the end of the number line (142, 197), indented code (198).
 // The fake is a copy of the J1 disk (a session folder, links, a disk that ignores case), with claim entries made
 // atomically, a git call that may fail, a `mkdir` that may fail per path, and the worktree list as an option.
 {
-type On = Parameters<Parameters<typeof test>[1]>[1]
-type TestApi = Parameters<Parameters<typeof test>[1]>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
+type TestApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
 const segs = (path: string) => path.split('/').filter(part => part !== '')

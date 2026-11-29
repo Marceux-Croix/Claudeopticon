@@ -5,12 +5,14 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { readKeptTickets } from '../hooks/kept-records'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // Engine cases:on a fake repo, store and model that can fail: per-key store loads, the archive record, session pruning, cut rows, the unlisted grace, orchestrator claims, move_ticket, the scan wait and the sort.
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Ctx = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Ctx = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 type Faults = { exists?: (p: string) => boolean; list?: (p: string) => boolean; read?: (p: string) => boolean; write?: (p: string) => boolean; get?: (key: string) => boolean; set?: (key: string) => boolean }
 type Listed = { id: string; description: string; type: string; status: string }
 
@@ -98,7 +100,7 @@ function rig(on: On, files: Record<string, string>, opts: { faults?: Faults; ses
     return { value: undefined } as never
   })
   on('session.id', () => ({ value: opts.session ?? 'sess-1' }) as never)
-  on('agent.list', () => ({ value: opts.agents?.() ?? [] }))
+  on('agent.list', () => ({ value: opts.agents?.() ?? [] }) as never)
   on('command.register', () => ({ value: undefined }) as never)
 
   return { store, sets, bump }
@@ -402,7 +404,7 @@ for (const [label, helperLine, tool] of [['first line', 0, 'Edit'], ['last line'
     const files: Record<string, string> = { [TODO]: lines.join('\n') }
     const { store, bump } = rig(on, files)
     let pending: string | undefined
-    on('tool.call', { tool }, () => {
+    on('tool.call', { tool } as never, () => {
       if (pending !== undefined) {
         files[TODO] = pending
         bump(TODO)

@@ -18,7 +18,7 @@ const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,
  * file; one named in `hang` never returns. Any other trash command removes the file from `files`, as the
  * real one would. A path in `failOnce` fails its next write.
  */
-function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false; hang?: string[]; failOnce?: string[]; failWrite?: (path: string) => boolean; staleRead?: string[]; toasts?: string[] }) {
+function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false; hang?: string[]; failOnce?: string[]; failWrite?: (path: string) => boolean; staleRead?: string[]; toasts?: string[] }) {
   const R = opts.root ?? '/repo'
   const state = { hasNearest: opts.hasNearest, listed: opts.listed }
   const writes: string[] = []
@@ -104,7 +104,7 @@ function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<s
   on('fs.list', (_$, e) => ({ value: [...(inside(abs(e.path)) ? names(abs(e.path)) : state.hasNearest ? names(`${R}/.claude_todo`) : []), ...(opts.dangling ?? []).filter(path => path.slice(0, path.lastIndexOf('/')) === abs(e.path)).map(path => path.slice(path.lastIndexOf('/') + 1))].map(name => ({ name, kind: 'file', size: 1, mtimeMs: 2 + stamp, isLink: false })) }))
   // A path in `staleRead` always reads as it did at the start: a write that lands is not seen by a read.
   const first: Record<string, string> = Object.fromEntries((opts.staleRead ?? []).map(path => [path, files[path] ?? '']))
-  on('fs.read', (_$, e) => (opts.log?.push(`read:${abs(e.path)}`), { value: abs(e.path) in first ? first[abs(e.path)] : (files[inside(abs(e.path)) ? abs(e.path) : `${R}/.claude_todo/${abs(e.path).split('/').pop()}`] ?? '') }))
+  on('fs.read', (_$, e) => (opts.log?.push(`read:${abs(e.path)}`), { value: abs(e.path) in first ? first[abs(e.path)]! : (files[inside(abs(e.path)) ? abs(e.path) : `${R}/.claude_todo/${abs(e.path).split('/').pop()}`] ?? '') }))
   on('ui.toast', (_$, e) => {
     opts.toasts?.push(JSON.stringify(e))
 
@@ -138,7 +138,7 @@ function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<s
 
   return { state, writes, calls }
 }
-const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
+const open = async ($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]) => {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
 
   return $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })

@@ -6,12 +6,14 @@ import { expect, mock, test } from 'claude-code/testing'
 import { readKeptReserved } from '../hooks/kept-records'
 import { parseTodo } from '../hooks/todo-markdown'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // the next free IDs from the disk, shared reservations, numbering of duplicate
 // leading IDs, and the Consolidate retry record. The fakes are copied from the block above.
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
-type TestApi = Parameters<Parameters<typeof test>[1]>[0]
-type OnApi = Parameters<Parameters<typeof test>[1]>[1]
+type TestApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type OnApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 const mtimes: Record<string, number> = {}
 const clearMtimes = () => {

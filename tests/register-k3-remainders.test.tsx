@@ -20,7 +20,7 @@ import { parseTodo } from '../hooks/todo-markdown'
    * answers; a trash command named in `failing` exits 1, and one named in `stays` exits 0 but leaves the
    * file. Any other trash command removes the file from `files`, as the real one would.
    */
-  function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false; hang?: string[]; hangWhen?: (argv: string[]) => boolean }) {
+  function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false; hang?: string[]; hangWhen?: (argv: string[]) => boolean }) {
     const R = opts.root ?? '/repo'
     const state = { hasNearest: opts.hasNearest, listed: opts.listed }
     const writes: string[] = []
@@ -124,13 +124,13 @@ import { parseTodo } from '../hooks/todo-markdown'
 
     return { state, writes, calls }
   }
-  const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
+  const open = async ($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]) => {
     await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
 
     return $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
   }
 
-  const toastsOf = (on: Parameters<Parameters<typeof test>[1]>[1]) => {
+  const toastsOf = (on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]) => {
     const toasts: string[] = []
     on('ui.toast', (_$, e) => {
       toasts.push(JSON.stringify(e))

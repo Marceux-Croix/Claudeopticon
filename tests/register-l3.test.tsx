@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { addToArchive, closedBlocks, hasBlock, removeBlocks } from '../hooks/archive-blocks'
 import { parseTodo } from '../hooks/todo-markdown'
+
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
 const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,]+)\)/.exec(script)![1]!.split(',').map(Number))).replace(/\\/g, '/')
@@ -17,7 +19,7 @@ const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,
  * command never return (or throw); `lsExit` gives a git ls-files an exit code.
  */
 const mtimes: Record<string, number> = {}
-function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; fault?: (path: string, text: string) => void; readHook?: (path: string) => Promise<void> | void; listHook?: (path: string) => Promise<void> | void; store?: false; hang?: (argv: string[]) => boolean; lsExit?: (argv: string[]) => number | undefined }) {
+function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; fault?: (path: string, text: string) => void; readHook?: (path: string) => Promise<void> | void; listHook?: (path: string) => Promise<void> | void; store?: false; hang?: (argv: string[]) => boolean; lsExit?: (argv: string[]) => number | undefined }) {
   const R = opts.root ?? '/repo'
   const state = { hasNearest: opts.hasNearest, listed: opts.listed }
   const writes: string[] = []
@@ -107,7 +109,7 @@ function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<s
   on('fs.list', async (_$, e) => {
     const result = { value: [...(inside(abs(e.path)) ? names(abs(e.path)) : state.hasNearest ? names(`${R}/.claude_todo`) : []), ...(opts.dangling ?? []).filter(path => path.slice(0, path.lastIndexOf('/')) === abs(e.path)).map(path => path.slice(path.lastIndexOf('/') + 1))].map(name => ({ name, kind: 'file', size: 1, mtimeMs: mtimes[`${abs(e.path)}/${name}`] ?? 2, isLink: false })) }
     await opts.listHook?.(abs(e.path))
-    return result
+    return result as never
   })
   on('fs.read', async (_$, e) => {
     opts.log?.push(`read:${abs(e.path)}`)
@@ -135,7 +137,7 @@ function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<s
   return { state, writes, calls, kept }
 }
 
-const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
+const open = async ($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]) => {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
 
   return $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
@@ -143,8 +145,8 @@ const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-type TestApi = Parameters<Parameters<typeof test>[1]>[0]
-type OnApi = Parameters<Parameters<typeof test>[1]>[1]
+type TestApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type OnApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 /** Collects every toast text. */
 function toastsOf(on: OnApi): string[] {

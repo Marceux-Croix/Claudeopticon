@@ -1,6 +1,6 @@
 /** Sample data for the README images: a fictional CLI tool with a parser, docs and a release. */
-import { ORCH } from '../hooks/agent-identity.ts'
-import { stepAxes } from '../hooks/series.ts'
+import { ORCH } from '../hooks/agent-identity'
+import { stepAxes } from '../hooks/series'
 import type { AgentView, ItemStatus, ItemView, View } from '../hooks/card-types.ts'
 import type { Point, Series } from '../hooks/series.ts'
 

@@ -46,8 +46,8 @@ function state(kind: string, rnd: () => number): View {
       s = { ...s, agents: addAgentPoint(s.agents, t, kind === 'idle' ? 0 : agents) }
     }
     if ((lateAt !== undefined && !lateDone && t >= lateAt) || (kind === 'many' && rnd() < 0.08) || (kind !== 'tokensOnly' && rnd() < 0.01)) {
-      const isLate = lateAt !== undefined && !lateDone && t >= lateAt
-      s = addCompact(s, isLate ? lateAt : t)
+      const isLate: boolean = lateAt !== undefined && !lateDone && t >= lateAt
+      s = addCompact(s, isLate ? lateAt! : t)
       lateDone = lateDone || isLate
       since = tok
       continue

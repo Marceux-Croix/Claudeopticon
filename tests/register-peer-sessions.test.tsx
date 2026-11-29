@@ -6,8 +6,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import { clockText, PEER_DIM_MS, PEER_IGNORE_MS } from '../hooks/peer-sessions'
 
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
-type Dollar = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Dollar = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 const PROGRESS = 'mcp__claudeopticon__report_progress'
 
 /** A pane over one todo file and a shared store the test also writes to, as another session would. */
@@ -68,7 +68,7 @@ function setup($: Dollar, on: On) {
   })
   // Only the calls the tests make: a move_ticket must reach the mod's own handler.
   for (const tool of ['Edit', 'Read']) {
-    on('tool.call', { tool }, () => {
+    on('tool.call', { tool } as never, () => {
       setTodo(edit(todo.text))
 
       return { result: 'ok' } as never
@@ -492,7 +492,7 @@ test('a ticket a peer agent holds is tagged on a narrow three-column board, and 
   setTodo('- [~] #T1 Ship the parser\n- [>] #T2 Review the copy\n- [ ] #T3 Write the notes')
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   // 95 cells: three columns about 310 px wide, where four buttons left no room for the old tag.
-  const ui = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE, props: { ...PANE.props, bodyColumns: 95 } } as never)
+  const ui = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE, props: { ...(PANE.props as object), bodyColumns: 95 } } as never)
   await run(clock, 6)
   const mine = store.get('presence:sess-1') as Mine
   const refresh = () => (store.get('presence:sess-1') as Mine).seenAt

@@ -18,7 +18,7 @@ const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,
  * file; one named in `hang` never returns. Any other trash command removes the file from `files`, as the
  * real one would. A path in `failOnce` fails its next write.
  */
-function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false; hang?: string[]; failOnce?: string[] }) {
+function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; store?: false; hang?: string[]; failOnce?: string[] }) {
   const R = opts.root ?? '/repo'
   const state = { hasNearest: opts.hasNearest, listed: opts.listed }
   const writes: string[] = []
@@ -128,7 +128,7 @@ function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<s
 
   return { state, writes, calls }
 }
-const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
+const open = async ($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]) => {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
 
   return $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
@@ -136,7 +136,7 @@ const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
 
 
 /** A failure injector: every logged fs call (stat, read, write) and every store call counts; call `failAt` throws. */
-function injector(on: Parameters<Parameters<typeof test>[1]>[1], failAt: number | undefined) {
+function injector(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], failAt: number | undefined) {
   const seq: string[] = []
   const state = { armed: false, n: 0, fired: '' }
   const tick = (label: string) => {

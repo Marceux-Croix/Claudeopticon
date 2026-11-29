@@ -10,7 +10,7 @@ import { psPath } from '../hooks/path-forms'
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Dollar = Parameters<Parameters<typeof test>[1]>[0]
+type Dollar = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
 
 /** The path a PowerShell script names through `psPath`, with forward slashes. */
 const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,]+)\)/.exec(script)![1]!.split(',').map(Number))).replace(/\\/g, '/')
@@ -20,7 +20,7 @@ const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,
  * changes a file there, as another writer would); `onWrite` gives the text the disk keeps (a lost or
  * changed write); `failWrite` makes a write throw; `mkdirExit` is the exit code of `mkdir -p`.
  */
-function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; afterRead?: (path: string) => void; onWrite?: (path: string, text: string) => string | undefined; failWrite?: (path: string) => boolean; mkdirExit?: number }) {
+function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; afterRead?: (path: string) => void; onWrite?: (path: string, text: string) => string | undefined; failWrite?: (path: string) => boolean; mkdirExit?: number }) {
   const R = opts.root ?? '/repo'
   const state = { hasNearest: opts.hasNearest, listed: opts.listed }
   const writes: string[] = []
@@ -304,7 +304,7 @@ for (const [name, exit, isWritten] of [
 
 // ---------------------------------------------------------------- agents
 
-function idleSetup(on: Parameters<Parameters<typeof test>[1]>[1]) {
+function idleSetup(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]) {
   const clock = mock.clock(on)
   on('fs.exists', () => ({ value: false }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
@@ -352,7 +352,7 @@ for (const [name, isSpawned] of [
     on('fs.exists', (_$, e) => ({ value: e.path.endsWith('.claude_todo') }))
     on('fs.list', () => ({ value: [{ name: 'OPEN.md', kind: 'file', size: 1, mtimeMs: 1, isLink: false }] }))
     on('fs.read', () => ({ value: '- [~] Cache cleanup: close every open database connection\n- [ ] Something unrelated' }))
-    on('agent.list', () => ({ value: [{ id: 'm1', description: 'Close database connections', type: 'engineer', status: 'running' }] }))
+    on('agent.list', () => ({ value: [{ id: 'm1', description: 'Close database connections', type: 'engineer', status: 'running' }] }) as never)
     on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'm1' }))
     on('model.complete', (_$, e) => {
       asked.push(e.prompt)
@@ -408,7 +408,7 @@ test('a helper is asked to confirm or name its items every 10 minutes, in the re
   on('clock.every', () => ({ value: { cancel: () => undefined } }) as never)
   on('fs.exists', () => ({ value: false }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }) as never)
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   await $.agent.spawn({ prompt: 'Fix the parser', description: 'Parser', subagentType: 'engineer' } as never)
   const report = async (extra: Record<string, unknown> = {}) => String(((await $.tool.call({ tool: 'mcp__claudeopticon__report_progress', done: 1, total: 3, agentId: 'a1', ...extra } as never)) as { result?: unknown }).result)
@@ -432,7 +432,7 @@ const ORCH_FILE = '- [ ] #T1 Ship the parser\n- [ ] #T2 Review the copy\n- [~] #
 const PROGRESS = 'mcp__claudeopticon__report_progress'
 
 /** A pane over one todo file, with a helper a1; `contexts` are the prompt contexts, `edit` changes the file as the main conversation. */
-function orchSetup($: Dollar, on: Parameters<Parameters<typeof test>[1]>[1], file = ORCH_FILE) {
+function orchSetup($: Dollar, on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], file = ORCH_FILE) {
   const state = { file, mtime: 1, status: 'running' }
   const clock = mock.clock(on)
   const store = new Map<string, unknown>()
@@ -447,7 +447,7 @@ function orchSetup($: Dollar, on: Parameters<Parameters<typeof test>[1]>[1], fil
   on('fs.list', () => ({ value: [{ name: 'OPEN.md', kind: 'file', size: 1, mtimeMs: state.mtime, isLink: false }] }))
   on('fs.read', () => ({ value: state.file }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Helper #T0026', type: 'general-purpose', status: state.status }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Helper #T0026', type: 'general-purpose', status: state.status }] }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
   on('tool.call', { tool: 'Edit' }, () => ({ result: {} }) as never)
   const contexts: string[] = []
@@ -559,7 +559,7 @@ for (const [name, final] of [
     mock.clock(on)
     on('fs.exists', () => ({ value: false }))
     on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-    on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }))
+    on('agent.list', () => ({ value: [{ id: 'a1', description: 'Parser', type: 'engineer', status: 'running' }] }) as never)
     const used = { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 600_000, cache_creation_input_tokens: 0, model: 'm' }
     on('turn.step', async function* (_$, e) {
       yield { kind: 'stop', stopReason: 'end_turn', usage: used } as never
@@ -614,7 +614,7 @@ for (const [name, prompt] of [
     on('session.id', () => ({ value: 'sess-1' }) as never)
     on('fs.exists', () => ({ value: false }))
     on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-    on('agent.list', () => ({ value: [{ id: 'a1', description: 'Work', type: 'engineer', status: 'running' }] }))
+    on('agent.list', () => ({ value: [{ id: 'a1', description: 'Work', type: 'engineer', status: 'running' }] }) as never)
     await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
     await $.agent.spawn({ prompt, description: 'Work', subagentType: 'engineer' } as never)
     await clock.advance(6000)
@@ -650,7 +650,7 @@ test('a short brief kept by an older version with a secret in it is stored again
   })
   on('session.id', () => ({ value: 'sess-1' }) as never)
   on('fs.exists', () => ({ value: false }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Work', type: 'engineer', status: 'running' }, { id: 'a2', description: 'More', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Work', type: 'engineer', status: 'running' }, { id: 'a2', description: 'More', type: 'engineer', status: 'running' }] }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   // The end of a turn refreshes the rows at once, and a2 is new: the rows are stored again.

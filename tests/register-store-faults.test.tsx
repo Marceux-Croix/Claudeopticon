@@ -5,12 +5,14 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { KEPT_SESSIONS, readKeptReserved, readKeptWrote, STORED_BRIEF, storedBrief } from '../hooks/kept-records'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // Hook cases on a fake store that can fail: the load and save of kept rows, briefs, sessions, archive records and ID reservations.
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Ctx = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Ctx = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 const ROW = { id: 'old', description: 'Old work', type: 'engineer', status: 'completed', startedAt: 0, toolCalls: 3, brief: 'old work' }
 
@@ -59,7 +61,7 @@ const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,
  * answers; a trash command named in `failing` exits 1, and one named in `stays` exits 0 but leaves the
  * file. Any other trash command removes the file from `files`, as the real one would.
  */
-function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void> }) {
+function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void> }) {
   const R = opts.root ?? '/repo'
   const state = { hasNearest: opts.hasNearest, listed: opts.listed }
   const writes: string[] = []
@@ -171,7 +173,7 @@ for (const failing of ['agents:sess-1', 'orchestrator:sess-1', 'series:sess-1'])
       initial: { 'agents:sess-1': [ROW], 'orchestrator:sess-1': [['#t1', true]] },
     })
     on('fs.exists', () => ({ value: false }))
-    on('agent.list', () => ({ value: [{ id: 'new', description: 'New', type: 'engineer', status: 'running' }] }))
+    on('agent.list', () => ({ value: [{ id: 'new', description: 'New', type: 'engineer', status: 'running' }] }) as never)
     await begin($)
     await clock.advance(6000)
     await clock.advance(6000)
@@ -197,7 +199,7 @@ test('a redraw while the load is still reading saves nothing', async ($, on) => 
   const { store, sets, reached } = fakeStore(on, { initial: { 'agents:sess-1': [ROW], 'orchestrator:sess-1': [['#t1', true]] }, hold: { key: 'agents:sess-1', until: hold } })
   on('fs.exists', () => ({ value: false }))
   on('tool.call', () => ({ result: { stdout: '', stderr: '', interrupted: false } }) as never)
-  on('agent.list', () => ({ value: [{ id: 'new', description: 'New', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'new', description: 'New', type: 'engineer', status: 'running' }] }) as never)
   const first = begin($)
   // A prompt redraws the pane while the agents read is still out.
   await new Promise(resolve => setTimeout(resolve, 30))
@@ -245,7 +247,7 @@ test('a store write that failed once is tried again with the next redraw', async
   const clock = mock.clock(on)
   const { store, attempts } = fakeStore(on, { failSet: (key, n) => key === 'agents:sess-1' && n === 1 })
   on('fs.exists', () => ({ value: false }))
-  on('agent.list', () => ({ value: [{ id: 'new', description: 'New', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'new', description: 'New', type: 'engineer', status: 'running' }] }) as never)
   await begin($)
   expect(store.get('agents:sess-1')).toBeUndefined()
   await clock.advance(6000)
@@ -258,7 +260,7 @@ test('a failed write of any other key is tried again too', async ($, on) => {
   const clock = mock.clock(on)
   const { store } = fakeStore(on, { failSet: (key, n) => key === 'agents-base:sess-1' && n === 1 })
   on('fs.exists', () => ({ value: false }))
-  on('agent.list', () => ({ value: [{ id: 'new', description: 'New', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'new', description: 'New', type: 'engineer', status: 'running' }] }) as never)
   await begin($)
   await clock.advance(6000)
   await clock.advance(6000)
@@ -269,7 +271,7 @@ test('the pane draws after a reload with damaged stored rows', async ($, on) => 
   mock.clock(on)
   fakeStore(on, { initial: { 'agents:sess-1': [{ ...ROW, id: 'a1', status: 'running', claims: 'x', autoClaims: 7, progress: { done: 'a', total: 1 }, tokens: 'many', toolCalls: 'NaN' }] } })
   on('fs.exists', () => ({ value: false }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Old work', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Old work', type: 'engineer', status: 'running' }] }) as never)
   await begin($)
   const ui = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
   expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Old work')
@@ -282,7 +284,7 @@ test('the stored brief is cut to what linking needs, with the IDs from the cut-o
   const { store } = fakeStore(on)
   on('fs.exists', () => ({ value: false }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Work', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Work', type: 'engineer', status: 'running' }] }) as never)
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   const prompt = `${'x '.repeat(1500)}see #T0009 now`
   await $.agent.spawn({ prompt, description: 'Work', subagentType: 'engineer' } as never)
@@ -303,7 +305,7 @@ for (const [name, input] of [
     const { store } = fakeStore(on)
     on('fs.exists', () => ({ value: false }))
     on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-    on('agent.list', () => ({ value: [{ id: 'a1', description: 'Work', type: 'engineer', status: 'running' }] }))
+    on('agent.list', () => ({ value: [{ id: 'a1', description: 'Work', type: 'engineer', status: 'running' }] }) as never)
     on('tool.call', () => ({ result: { stdout: '', stderr: '', interrupted: false } }) as never)
     await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
     await $.agent.spawn({ prompt: 'Work', description: 'Work', subagentType: 'engineer' } as never)
@@ -377,7 +379,7 @@ test('at most 200 rows stay in memory, the label base grows by the rows dropped,
   const { store, attempts } = fakeStore(on)
   on('fs.exists', () => ({ value: false }))
   const listed = Array.from({ length: 230 }, (_, i) => ({ id: `r${i}`, description: `Row ${i}`, type: 'engineer', status: 'completed' }))
-  on('agent.list', () => ({ value: listed }))
+  on('agent.list', () => ({ value: listed }) as never)
   await begin($)
   await clock.advance(6000)
   const rows = store.get('agents:sess-1') as { id: string }[]

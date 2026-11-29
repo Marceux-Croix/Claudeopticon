@@ -7,8 +7,8 @@ import { expect, mock, test } from 'claude-code/testing'
 // Ports of engine probes (R6-1nl, R6-1tab, R6-2, R6-4, R6-6) and of the mutants M07 and
 // M22 into tests that assert the property. A block of its own, with its own fakes.
 {
-type J6Engine = Parameters<Parameters<typeof test>[1]>[0]
-type J6On = Parameters<Parameters<typeof test>[1]>[1]
+type J6Engine = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type J6On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 const J6_PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
@@ -175,7 +175,7 @@ test('(M07) an agent\'s Bash call whose command holds a secret shows as Bash: (h
   const clock = mock.clock(on)
   on('fs.exists', () => ({ value: false }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Deploy', type: 'general-purpose', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Deploy', type: 'general-purpose', status: 'running' }] }) as never)
   on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false } }) as never)
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   await $.agent.spawn({ prompt: 'Deploy', description: 'Deploy', subagentType: 'general-purpose' } as never)

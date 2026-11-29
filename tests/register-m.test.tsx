@@ -1,10 +1,12 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // ---------------------------------------------------------------- batch M (final remainders): engine tests
 // Own helpers, copied from the final-v1 probes (j1Disk of V238, oneFile and storeOn of V181), so this file owns its fakes.
 {
-  type TestApi = Parameters<Parameters<typeof test>[1]>[0]
-  type On = Parameters<Parameters<typeof test>[1]>[1]
+  type TestApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+  type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
   const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
   const PROGRESS = 'mcp__claudeopticon__report_progress'
 

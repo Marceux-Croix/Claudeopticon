@@ -5,12 +5,14 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import type { Series } from '../hooks/series'
 
+declare const console: { log: (...a: unknown[]) => void }
+
 // the token traces counted per model request, the seed on load, control characters in alts.
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Dollar = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Dollar = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 type Used = { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number }
 
 const used = (n: number): Used => ({ input_tokens: n, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 })
@@ -29,7 +31,7 @@ function setup(on: On, initial: Record<string, unknown> = {}, todo = '- [ ] #T1 
   on('fs.exists', (_$, e) => ({ value: e.path.endsWith('.claude_todo') }))
   on('fs.list', () => ({ value: [{ name: 'OPEN.md', kind: 'file', size: 1, mtimeMs: 1, isLink: false }] }))
   on('fs.read', () => ({ value: todo }))
-  on('agent.list', () => ({ value: agents.map(one => ({ ...one, type: 'general-purpose', status: 'running' })) }))
+  on('agent.list', () => ({ value: agents.map(one => ({ ...one, type: 'general-purpose', status: 'running' })) }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
   on('session.compact', (_$, e) => ({ messages: e.messages }) as never)
   // Each step: a stop chunk with `stop` usage when given, and a result with `result` usage when given.

@@ -6,14 +6,16 @@ import { expect, mock, test } from 'claude-code/testing'
 import { blockIds, CLAIM_MS } from '../hooks/id-blocks'
 import { ticketValue } from '../hooks/ticket-ids'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // Engine cases: the claim folder in every git layout, a read-only
 // `.git`, Consolidate's renumbering from the claimed block, claim pruning, a press
 // from an out-of-date board, and a cut folder file whose first read fails. Fakes of their own,
 // ported from the H2 probes (probe-h2v).
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
-type TestApi = Parameters<Parameters<typeof test>[1]>[0]
-type OnApi = Parameters<Parameters<typeof test>[1]>[1]
+type TestApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type OnApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 const R = '/repo'
 const T = `${R}/.claude_todo/TODO.md`

@@ -4,8 +4,8 @@
 // folder (127). Each test has its own fakes; nothing here is shared with register.test.tsx.
 import { expect, mock, test } from 'claude-code/testing'
 
-type Ctx = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Ctx = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 type Clock = ReturnType<typeof mock.clock>
 type Listed = { id: string; description: string; type: string; status: string }
 type Faults = { read?: (path: string) => boolean; list?: (path: string) => boolean }

@@ -14,6 +14,8 @@ import { turnTokens } from '../hooks/token-usage'
 import { buildView } from '../hooks/view-model'
 import type { AgentRow } from '../types'
 
+declare const console: { log: (...a: unknown[]) => void }
+
 const row = (over: Partial<AgentRow>): AgentRow => ({
   id: 'a1', description: 'x', type: 'Explore', status: 'running', startedAt: 0, toolCalls: 0, brief: '', ...over,
 })

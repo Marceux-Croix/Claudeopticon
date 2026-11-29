@@ -5,12 +5,14 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { nextTicketIds } from '../hooks/ticket-ids'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // Hook cases on a fake repo with a HOME and a git layout per case: the global folder, symlinks, archive opening, git roots, the folder cut and trash reasons.
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Test = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Test = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 const open = async ($: Test) => {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)

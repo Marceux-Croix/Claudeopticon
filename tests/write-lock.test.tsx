@@ -2,6 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 import { tryWriteLock, withWriteLock } from '../hooks/write-lock'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 const tick = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
 test('writers run one after another, in call order, never overlapping', async () => {

@@ -14,7 +14,7 @@ test('an agent takes the lowest free color, and a finished agent frees its color
 })
 
 test('the seventh agent of a long session still has a color', () => {
-  const agents = Array.from({ length: 67 }, (_, i) => ended(i * 10, i * 10 + 5))
+  const agents: { startedAt: number; endedAt?: number; isEnded: boolean }[] = Array.from({ length: 67 }, (_, i) => ended(i * 10, i * 10 + 5))
   agents[66] = live(660)
   const slots = colorSlots(agents, 6)
   expect(slots.every(slot => slot === 0)).toBe(true)

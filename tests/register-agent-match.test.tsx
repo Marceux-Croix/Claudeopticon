@@ -8,7 +8,7 @@ test('a queued ticket is offered to the model match of an agent that names no ti
   on('fs.exists', (_$, e) => ({ value: e.path.endsWith('.claude_todo') }))
   on('fs.list', () => ({ value: [{ name: 'OPEN.md', kind: 'file', size: 1, mtimeMs: 1, isLink: false }] }))
   on('fs.read', () => ({ value: '- [>] Cache cleanup: close every open database connection\n- [ ] Something unrelated' }))
-  on('agent.list', () => ({ value: [{ id: 'm1', description: 'Close database connections', type: 'engineer', status: 'running' }] }))
+  on('agent.list', () => ({ value: [{ id: 'm1', description: 'Close database connections', type: 'engineer', status: 'running' }] }) as never)
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'm1' }))
   on('model.complete', (_$, e) => {
     asked.push(e.prompt)

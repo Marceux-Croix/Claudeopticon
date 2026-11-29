@@ -41,7 +41,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>, pan
         if (!pressKeepsSpaces(props.key) && clearSpaces(layout, false)) {
           redraw($)
         }
-        props.onPress?.(...press)
+        props.onPress?.(press[0])
       }}
     />
   )) as typeof RawButton

@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
-type On = Parameters<Parameters<typeof test>[1]>[1]
-type TestApi = Parameters<Parameters<typeof test>[1]>[0]
+
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
+type TestApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
 const segs = (path: string) => path.split('/').filter(part => part !== '')

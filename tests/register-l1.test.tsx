@@ -1,10 +1,12 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // engine tests for 235, 236, 237, 238 and 240, with their own fakes (a copy of the probe fake).
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Test = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Test = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 const open = async ($: Test) => {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
@@ -35,7 +37,7 @@ function resolveIn(base: string, path: string): string {
 type L1Opts = {
   cwd: string
   root?: string
-  listed?: string[]
+  listed?: readonly string[]
   /** The REV_PARSE output; by default the real shape for `cwd` in `root`. */
   rev?: string
   home?: string
@@ -59,7 +61,7 @@ type L1Opts = {
   /** The engine's stdout cap in bytes for `git ls-files` (it keeps the first `lsCap` bytes and still gives exit 0, as the real engine does at 4 MiB). */
   lsCap?: number
   /** The entries of the ignored listing (`--directory`). */
-  ignored?: string[]
+  ignored?: readonly string[]
 }
 
 /**

@@ -9,8 +9,8 @@ import { expect, mock, test } from 'claude-code/testing'
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Test = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Test = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 const open = async ($: Test) => {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
@@ -393,7 +393,7 @@ test('an ended agent brought back by a forced refresh, then ended again, gets no
   on('fs.list', () => ({ value: [{ name: 'OPEN.md', kind: 'file', size: 1, mtimeMs: 1, isLink: false }] }))
   on('fs.read', () => ({ value: '- [~] #T0026 Ship the parser' }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'a1' }))
-  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Helper #T0026', type: 'general-purpose', status: state.status }] }))
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Helper #T0026', type: 'general-purpose', status: state.status }] }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
   const contexts: string[] = []
   on('prompt.submit', (_$, e) => {

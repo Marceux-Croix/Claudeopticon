@@ -16,7 +16,7 @@ const h1FromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\
  * answers; a trash command named in `failing` exits 1, and one named in `stays` exits 0 but leaves the
  * file. Any other trash command removes the file from `files`, as the real one would.
  */
-function h1RepoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void> }) {
+function h1RepoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void> }) {
   const R = opts.root ?? '/repo'
   const state = { hasNearest: opts.hasNearest, listed: opts.listed }
   const writes: string[] = []
@@ -116,7 +116,7 @@ const h1Used = (n: number) => ({ input_tokens: 0, output_tokens: 0, cache_read_i
 type H1Used = ReturnType<typeof h1Used>
 
 /** A fake engine with a store, and a model step whose stop chunk, result and break the test plans. */
-function h1Engine($: Parameters<Parameters<typeof test>[1]>[0], on: Parameters<Parameters<typeof test>[1]>[1], store: Map<string, unknown>) {
+function h1Engine($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0], on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], store: Map<string, unknown>) {
   const clock = mock.clock(on)
   on('store.get', (_$, e) => ({ value: store.get(e.key) }) as never)
   on('store.set', (_$, e) => {

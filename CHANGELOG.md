@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.3
+
+### Changes
+
+- `claude plugin validate` reports no TypeScript warnings. Under the 2.1.331 engine types it listed 227 in 56 test and script files and one hook (the test body type, fake agent rows, `setTimeout` and `console` without types, and others). Typing only: no test or behavior changed.
+
 ## 1.1.2
 
 ### Fixes

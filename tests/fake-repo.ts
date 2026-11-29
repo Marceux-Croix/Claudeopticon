@@ -3,6 +3,8 @@
 
 import { test } from 'claude-code/testing'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 export const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
 export const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]\(([\d,]+)\)/.exec(script)![1]!.split(',').map(Number))).replace(/\\/g, '/')
@@ -15,7 +17,7 @@ export const fromPs = (script: string) => String.fromCodePoint(...(/\[char\[\]\]
  * file. Any other trash command removes the file from `files`, as the real one would.
  */
 export const mtimes: Record<string, number> = {}
-export function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; fault?: (path: string, text: string) => void; readHook?: (path: string) => Promise<void> | void; listHook?: (path: string) => Promise<void> | void; store?: false }) {
+export function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { hasNearest: boolean; listed: string[]; root?: string; rev?: string; links?: Record<string, string>; uname?: string; failing?: string[]; stays?: string[]; exits?: Record<string, number>; log?: string[]; dangling?: string[]; hold?: Promise<void>; fault?: (path: string, text: string) => void; readHook?: (path: string) => Promise<void> | void; listHook?: (path: string) => Promise<void> | void; store?: false }) {
   const R = opts.root ?? '/repo'
   const state = { hasNearest: opts.hasNearest, listed: opts.listed }
   const writes: string[] = []
@@ -95,7 +97,7 @@ export function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: R
   on('fs.list', async (_$, e) => {
     const result = { value: [...(inside(abs(e.path)) ? names(abs(e.path)) : state.hasNearest ? names(`${R}/.claude_todo`) : []), ...(opts.dangling ?? []).filter(path => path.slice(0, path.lastIndexOf('/')) === abs(e.path)).map(path => path.slice(path.lastIndexOf('/') + 1))].map(name => ({ name, kind: 'file', size: 1, mtimeMs: mtimes[`${abs(e.path)}/${name}`] ?? 2, isLink: false })) }
     await opts.listHook?.(abs(e.path))
-    return result
+    return result as never
   })
   on('fs.read', async (_$, e) => {
     opts.log?.push(`read:${abs(e.path)}`)
@@ -123,7 +125,7 @@ export function repoWith(on: Parameters<Parameters<typeof test>[1]>[1], files: R
   return { state, writes, calls }
 }
 
-export const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
+export const open = async ($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]) => {
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
 
   return $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
@@ -131,8 +133,8 @@ export const open = async ($: Parameters<Parameters<typeof test>[1]>[0]) => {
 
 export const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-export type TestApi = Parameters<Parameters<typeof test>[1]>[0]
-export type OnApi = Parameters<Parameters<typeof test>[1]>[1]
+export type TestApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+export type OnApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
 /** Collects every toast text. */
 export function toastsOf(on: OnApi): string[] {

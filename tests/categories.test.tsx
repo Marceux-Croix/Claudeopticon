@@ -360,7 +360,7 @@ test('readBook never lists the Uncategorized name and so draws no unsorted ticke
   expect(book?.categories).toEqual(['Work'])
   const view = buildView([{ name: 'A.md', folder: '.claude_todo', mtimeMs: 1, items: parseTodo('- [ ] #T1 one\n- [ ] #T2 two') }], [], 0)
   const files = categoryGroups(todoLedger(view, true), { categories: book!.categories, items: bookItems([['#t1', 'Work']]) })
-  expect(files[0]?.groups.map(group => group.name)).toEqual(['Work', UNSORTED])
+  expect(files[0]?.groups?.map(group => group.name)).toEqual(['Work', UNSORTED])
   expect(files[0]?.items).toHaveLength(2)
 })
 

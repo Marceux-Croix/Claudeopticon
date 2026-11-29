@@ -3,12 +3,14 @@
 
 import { expect, mock, test } from 'claude-code/testing'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // K5: the kept graph across a reload, the keys of elements, the Stop key.
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
-type Ctx = Parameters<Parameters<typeof test>[1]>[0]
-type On = Parameters<Parameters<typeof test>[1]>[1]
+type Ctx = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 type Listed = { id: string; description: string; type: string; status: string }
 
 const T5 = { timeoutMs: 120_000 } as never
@@ -62,7 +64,7 @@ function k5Rig(on: On, files: Record<string, string>, opts: { agents?: () => Lis
   })
   on('ui.toast', () => ({ value: undefined }) as never)
   on('session.id', () => ({ value: 'sess-1' }) as never)
-  on('agent.list', () => ({ value: opts.agents?.() ?? [] }))
+  on('agent.list', () => ({ value: opts.agents?.() ?? [] }) as never)
   on('command.register', () => ({ value: undefined }) as never)
 
   return { store }

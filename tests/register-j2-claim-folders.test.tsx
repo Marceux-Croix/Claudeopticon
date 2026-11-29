@@ -6,12 +6,14 @@ import { expect, mock, test } from 'claude-code/testing'
 import { blockIds, CLAIM_MS } from '../hooks/id-blocks'
 import { ticketValue } from '../hooks/ticket-ids'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // claims across the two claim folders, numbering of many lines, files that never
 // read, a store that does not read, fences and tabs in list items, and claim pruning. The fakes are a copy of the
 // I2 fake repo, with a git call that may fail and a `mkdir -p` that may fail a set number of times.
 {
-type TestApi = Parameters<Parameters<typeof test>[1]>[0]
-type OnApi = Parameters<Parameters<typeof test>[1]>[1]
+type TestApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
+type OnApi = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 const R = '/repo'
 const T = `${R}/.claude_todo/TODO.md`

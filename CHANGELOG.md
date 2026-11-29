@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5
+
+### Changes
+
+- A ticket card has a new `✕` button: Close, no further action needed. It marks the ticket done and adds `(closed by the user YYYY-MM-DD: no further action needed)`, with the local date, to the end of its line. Before, Mark done was the only way to close a ticket.
+- The ticket card buttons are smaller: each is drawn as its glyph alone, with no button frame.
+
 ## 1.1.4
 
 ### Fixes

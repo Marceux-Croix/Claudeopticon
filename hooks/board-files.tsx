@@ -8,7 +8,8 @@ import { categoryGroups, groupOf, withoutHidden } from './categories'
 import { storedKey } from './item-keys'
 import { DIR } from './repo-folders'
 import { peerTip } from './peer-sessions'
-import { DONE_ACTION, QUEUE_ACTION, REOPEN_ACTION, SEND_ACTION, START_ACTION, STATUS_ACTION, UNSTART_ACTION } from './ticket-actions'
+import { closeNote } from './ticket-close'
+import { CLOSE_ACTION, DONE_ACTION, QUEUE_ACTION, REOPEN_ACTION, SEND_ACTION, START_ACTION, STATUS_ACTION, UNSTART_ACTION } from './ticket-actions'
 import type { TicketAction } from './ticket-actions'
 import { peerSendPrompt, sendScope, ticketSummary } from './ticket-prompts'
 import { columnSlots } from './ticket-spaces'
@@ -71,11 +72,11 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
         item.status === 'completed'
           ? [STATUS_ACTION]
           : item.status === 'pending'
-            ? [QUEUE_ACTION, START_ACTION, DONE_ACTION, ...send, STATUS_ACTION]
+            ? [QUEUE_ACTION, START_ACTION, DONE_ACTION, CLOSE_ACTION, ...send, STATUS_ACTION]
             : item.status === 'queued'
-              ? [REOPEN_ACTION, START_ACTION, DONE_ACTION, ...send, STATUS_ACTION]
+              ? [REOPEN_ACTION, START_ACTION, DONE_ACTION, CLOSE_ACTION, ...send, STATUS_ACTION]
               // Back moves one column, in progress to queued; a ticket held only by a live agent has no box to move back.
-              : [...(item.heldFrom === undefined ? [UNSTART_ACTION] : []), DONE_ACTION, ...(item.peer !== undefined ? send : []), STATUS_ACTION]
+              : [...(item.heldFrom === undefined ? [UNSTART_ACTION] : []), DONE_ACTION, CLOSE_ACTION, ...(item.peer !== undefined ? send : []), STATUS_ACTION]
       // The tag's room: the card width less the buttons' cells (an overestimate, so the tag stays clear of them) and the card's padding.
       const peerTag = item.peer === undefined ? undefined : { tip: peerTip(item.peer), isDim: item.peer.silentSince !== undefined }
       if (isTicketLong(item, id, ticketW)) {
@@ -94,7 +95,9 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
       const drawn = padCard(plain, left, top)
       const press = (action: TicketAction) => {
         if (action.mark !== undefined) {
-          void markTicket($, item, action.mark, action.toast).catch(toastFailure($, `move ${ticketSummary(item.text, 60)}`))
+          const mark = action.mark
+          const note = action.isClose === true ? $.clock.now().then(closeNote) : Promise.resolve(undefined)
+          void note.then(text => markTicket($, item, mark, action.toast, text)).catch(toastFailure($, `move ${ticketSummary(item.text, 60)}`))
 
           return
         }
@@ -135,11 +138,13 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
             </Box>
           ))}
           {actions.length > 0 && (
-            <Box position="absolute" right={ACTION_RIGHT} bottom={ACTION_BOTTOM} flexDirection="row" gap={1}>
+            <Box position="absolute" right={ACTION_RIGHT} bottom={ACTION_BOTTOM} flexDirection="row" gap={2}>
               {actions.map(action => (
+                // Plain: the glyph alone, with no button frame, so the row takes less room on the card.
                 <Button
                   key={keyText(action === SEND_ACTION ? `ticket-${item.file ?? file.name}-${item.key}` : `ticket-${action.name}-${item.file ?? file.name}-${item.key}`)}
                   label={action.glyph}
+                  plain
                   hover={{ scope: sendScope(`${action.name}:${sentKey}`), bold: true }}
                   onPress={() => press(action)}
                 />

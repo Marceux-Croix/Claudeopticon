@@ -6,6 +6,7 @@ import { moveLine, noteName, quoteName, quoteTicket } from './claude-notes'
 import { itemKey, keptKey } from './item-keys'
 import { ticketId } from './peer-sessions'
 import { isDrawnLine, setBox, statusNamed, STATUS_WORDS } from './ticket-boxes'
+import { withNote } from './ticket-close'
 import { todoKind } from './todo-file-names'
 import { findTickets, narrowTickets } from './ticket-lookup'
 import { moveQuestion, ticketSummary } from './ticket-prompts'
@@ -157,7 +158,7 @@ export async function moveTicket($: EngineInterface, input: Record<string, unkno
 }
 
 /** Writes a manual move into the item's todo file, rereads the folder, and queues the note for Claude. */
-export async function markTicket($: EngineInterface, item: ItemView, status: ItemStatus, toast: string): Promise<void> {
+export async function markTicket($: EngineInterface, item: ItemView, status: ItemStatus, toast: string, note?: string): Promise<void> {
   // An archived item never reaches here: the pane gives it no button (removed that check).
   if (item.folder === undefined || item.file === undefined) {
     return
@@ -181,7 +182,9 @@ export async function markTicket($: EngineInterface, item: ItemView, status: Ite
       if (!isDrawnLine(text, key, { text: item.text, status: item.heldFrom ?? item.status, ...placeOfLine(path, key) }, todoKind(path))) {
         return 'moved' as const
       }
-      const next = setBox(text, key, status, undefined, todoKind(path))
+      // A close with no further action also writes its note on the line, in the same write.
+      const boxed = setBox(text, key, status, undefined, todoKind(path))
+      const next = boxed === undefined || note === undefined ? boxed : withNote(boxed, key, note, todoKind(path))
       if (next === undefined) {
         return false
       }

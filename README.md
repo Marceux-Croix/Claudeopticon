@@ -108,7 +108,7 @@ The pane draws one board for all your todo files, with the columns **In progress
 
 Claude is told about claims in notes with its next tool result or prompt, once each: when the mod records a planned claim (including a `move_ticket` to queued that you approved; a move you make by hand claims nothing), the note says "<ID> is now claimed by this session as planned work" and how to release it, since a queue move may be triage or work for another session. `report_progress` takes `release`, a list of ticket IDs or quoted ticket text from the main conversation; it drops this session's claims on them, planned and own, and nothing claims them again until a new move to queued or a new claim. When this session claims a ticket a peer claims too, a note tells Claude to check in with that session first. A session whose record was not refreshed for 2 minutes still counts, but its pill and text are dimmed to about half opacity and the pill adds " (inactive since HH:MM)", in local 24-hour time. A record not refreshed for 24 hours is ignored. Worktrees of one repo share a board; sessions in other repos do not.
 
-Tickets have buttons on the bottom edge:
+Tickets have small buttons on the bottom edge, each drawn as its glyph alone:
 
 | Button | On | What it does |
 | --- | --- | --- |
@@ -117,6 +117,7 @@ Tickets have buttons on the bottom edge:
 | `≡` Move to queued | Open tickets | Moves the ticket by hand. |
 | `◐` Mark in progress | Open and queued tickets | Moves the ticket by hand. |
 | `✓` Mark done | Open, queued and in-progress tickets | Moves the ticket by hand. The mod then archives it. |
+| `✕` Close: no further action needed | Open, queued and in-progress tickets | Marks the ticket done and adds `(closed by the user YYYY-MM-DD: no further action needed)`, with the local date, to the end of its line. Use it for a ticket you close without doing the work. The mod then archives it. |
 | `↪` Move back | Queued tickets and tickets in progress | Moves the ticket back one column by hand: in progress to queued, queued to open. |
 
 The move buttons are for work you do yourself, such as a human review. They change the checkbox in your todo file and nothing else. Claude is told at its next action, so it does not work on a ticket you closed. It is not asked to do anything.

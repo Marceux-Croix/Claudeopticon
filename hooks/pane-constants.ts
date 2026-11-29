@@ -33,7 +33,7 @@ export const STOP_HIT = '\u00a0'.repeat(2)
 export const STOP_PAD_CELLS = 1
 
 /** The cells one corner button and its gap take, to set the tip left of them all. */
-export const ACTION_CELLS = 5
+export const ACTION_CELLS = 4
 
 /** Cells the todo search box keeps before the buttons beside it wrap to the next line: room for the box and its Search key. */
 export const SEARCH_MIN_CELLS = 24

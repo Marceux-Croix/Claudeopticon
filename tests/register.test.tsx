@@ -508,6 +508,24 @@ test('each model request adds its tokens to the burn, main and subagent alike, a
   expect((store.get('tokens:sess-1') as { tokens: number }).tokens).toBe(43_000)
 })
 
+test('the X button closes a ticket as done and notes on its line the date, that the user closed it, and why', async ($, on) => {
+  mock.clock(on)
+  const files: Record<string, string> = { '/repo/.claude_todo/OPEN.md': '- [ ] #T1 Review the copy\n- [~] #T2 Check the invoice' }
+  repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/OPEN.md'] })
+  on('prompt.submit', (_$, e) => ({ text: e.text, context: e.context }))
+  await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
+  const ui = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
+  const buttons = JSON.stringify(await ui.findAll({ type: 'Button' }))
+  // Open, queued and in progress tickets each have the X; the buttons are drawn plain.
+  expect(buttons).toContain('ticket-close-OPEN.md-#t1')
+  expect(buttons).toContain('ticket-close-OPEN.md-#t2')
+  expect(buttons).toContain('"plain":true')
+  await ui.press({ key: 'ticket-close-OPEN.md-#t2' })
+  expect(files['/repo/.claude_todo/OPEN.md']).toMatch(/^- \[ \] #T1 Review the copy\n- \[x\] #T2 Check the invoice \(closed by the user \d{4}-\d{2}-\d{2}: no further action needed\)$/)
+  // A done ticket has no X.
+  expect(JSON.stringify(await ui.findAll({ type: 'Button' }))).not.toContain('ticket-close-OPEN.md-#t2')
+})
+
 test('manual moves write the box, ask nothing of Claude, and reach it with its next tool result or prompt', async ($, on) => {
   mock.clock(on)
   const sent: string[] = []

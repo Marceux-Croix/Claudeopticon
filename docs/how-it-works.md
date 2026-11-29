@@ -133,6 +133,7 @@ Each file in `hooks/` has one responsibility. `hooks.json` loads only `register.
 | `store-access.ts` | The bounded reads and writes of the engine store |
 | `terminal-pane.tsx` | The terminal pane: the hero line, the orchestrator and agent lines, and the todo lines, as text |
 | `tick-loop.ts` | The ticker that scans, refreshes and resyncs the board |
+| `ticket-close.ts` | Closing a ticket with no further action: the note the X button writes and the line with it |
 | `ticket-move.ts` | Moving a ticket to a status, by the move_ticket tool or a press on the board |
 | `ticket-numbering.ts` | Giving a ticket without an ID the next free ID |
 | `toasts.ts` | The toasts of the pane: one text, and the failure handler of a pressed action |
@@ -246,7 +247,7 @@ Text from outside the mod is made safe before it is drawn or sent. Toasts hide b
 
 ## Ticket buttons
 
-`⋙` and `?` send a prompt to Claude. Every ticket has `?`. Open and queued tickets have `⋙` until it is pressed once. The manual moves (`≡` queued, `◐` in progress, `✓` done, `↪` back one column: in progress to queued, queued to open) rewrite one checkbox. A card shown in progress only because an agent works on it has no `↪`: its box is still open or queued. Each move is queued as a note that goes to Claude with its next tool result or your next message. To change a move, Claude calls `move_ticket`, which asks you and writes only on a yes.
+`⋙` and `?` send a prompt to Claude. Every ticket has `?`. Open and queued tickets have `⋙` until it is pressed once. The manual moves (`≡` queued, `◐` in progress, `✓` done, `↪` back one column: in progress to queued, queued to open) rewrite one checkbox. `✕` writes the done box and, in the same write, adds `(closed by the user YYYY-MM-DD: no further action needed)` with the local date to the end of the line (an HTML item: before its `</li>`); `ticket-close.ts` makes the note. The buttons are `plain` Buttons, the glyph alone with no frame. A card shown in progress only because an agent works on it has no `↪`: its box is still open or queued. Each move is queued as a note that goes to Claude with its next tool result or your next message. To change a move, Claude calls `move_ticket`, which asks you and writes only on a yes.
 
 ## Queued tickets
 

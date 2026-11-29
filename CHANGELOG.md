@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.8
+
+### Changes
+
+- Each ticket button sits centered on a rounded gray background, the same size for every button and shaped as its hover highlight.
+
+### Fixes
+
+- A ticket button's tip shows its whole text, in a dark label above the buttons. Since 1.1.5 the six buttons left the tip a letter or two.
+
 ## 1.1.7
 
 ### Fixes

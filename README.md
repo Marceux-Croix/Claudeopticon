@@ -108,7 +108,7 @@ The pane draws one board for all your todo files, with the columns **In progress
 
 Claude is told about claims in notes with its next tool result or prompt, once each: when the mod records a planned claim (including a `move_ticket` to queued that you approved; a move you make by hand claims nothing), the note says "<ID> is now claimed by this session as planned work" and how to release it, since a queue move may be triage or work for another session. `report_progress` takes `release`, a list of ticket IDs or quoted ticket text from the main conversation; it drops this session's claims on them, planned and own, and nothing claims them again until a new move to queued or a new claim. When this session claims a ticket a peer claims too, a note tells Claude to check in with that session first. A session whose record was not refreshed for 2 minutes still counts, but its pill and text are dimmed to about half opacity and the pill adds " (inactive since HH:MM)", in local 24-hour time. A record not refreshed for 24 hours is ignored. Worktrees of one repo share a board; sessions in other repos do not.
 
-Tickets have small buttons on the bottom edge, each a glyph on a gray background a little larger than the glyph, about 10 px apart:
+Tickets have small buttons on the bottom edge: each a glyph centered on a rounded gray background, all one size, about 10 px apart. Point at one to see its tip, whole, in a dark label above the buttons:
 
 | Button | On | What it does |
 | --- | --- | --- |

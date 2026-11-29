@@ -4,18 +4,15 @@ import type { EngineInterface, Next, ToolCallInput, ToolCallResult } from 'claud
 import { ORCHESTRATOR_KEPT } from './orchestrator-history'
 import type { OrchestratorEntry } from './orchestrator-history'
 import { DIR } from './repo-folders'
-import { newlyQueued } from './peer-sessions'
 import { HIDDEN, hideSecrets } from './secrets'
 import { describeCall } from './tool-calls'
-import { stoppedKeys } from './stop-queue'
 import { wake } from './agent-refresh'
-import { claimTickets, planTickets, plannedIdsOf, ticketStatuses } from './orchestrator-tickets'
 import { redraw } from './pane-redraw'
 import { orchestratorEntry } from './peer-sync'
 import { forgetTold, pendingNotes, queuedNotes } from './pending-notes'
-import { queueStopped } from './queued-notes'
 import { S, pendingTools } from './state'
 import { scan } from './todo-scan'
+import { claimEdits, readBefore, todoEditPaths, touchesTodo } from './todo-edit-claims'
 import { loadToldNotes, saveToldNotes } from './told-store'
 
 export async function onToolCall($: EngineInterface, e: ToolCallInput, next: Next<'tool.call', ToolCallInput, ToolCallResult, { 'tool.call': ToolCallInput }>, progressTool: string) {
@@ -35,32 +32,25 @@ export async function onToolCall($: EngineInterface, e: ToolCallInput, next: Nex
     redraw($)
   }
   const path = (e as { file_path?: unknown }).file_path
-  // What the main conversation's edit of a todo file starts: the tickets it sets in progress.
+  const fields = e as unknown as Record<string, unknown>
+  // What the main conversation's edit of a todo file starts (an Edit, a Write, or a Bash command that names the folder,).
   // Read from a scan made just now, not from a board up to 3 s old: a ticket a helper set
   // in progress since the last scan is in progress before this edit, so the edit does not claim it.
-  const isOwnTodoEdit = id === undefined && typeof path === 'string' && path.includes(DIR)
+  const isOwnTodoEdit = touchesTodo(fields, e.tool, id === undefined)
   if (isOwnTodoEdit) {
     await scan($).catch(() => undefined)
   }
-  const before = isOwnTodoEdit ? ticketStatuses(path) : undefined
+  const before = isOwnTodoEdit ? readBefore(todoEditPaths(fields, e.tool, true)) : undefined
   const ran = await next(e).finally(() => {
     if (entry !== undefined) {
       entry.isRunning = false
       redraw($)
     }
   })
-  if (typeof path === 'string' && path.includes(DIR)) {
+  if (isOwnTodoEdit || (typeof path === 'string' && path.includes(DIR))) {
     await scan($).catch(() => undefined)
     if (before !== undefined) {
-      const after = ticketStatuses(path)
-      claimTickets($, [...after].filter(([key, status]) => status === 'in_progress' && before.get(key) !== 'in_progress').map(([key]) => key))
-      // Work Claude stopped but did not finish is work it will come back to: the box goes to queued, not open.
-      // The tickets this edit queued itself are planned; the mod's own queueing below adds the ones it queues.
-      planTickets($, plannedIdsOf(path, newlyQueued(before, after)))
-      const stopped = stoppedKeys(before, after)
-      if (stopped.length > 0) {
-        await queueStopped($, path, stopped)
-      }
+      await claimEdits($, before)
     }
   }
   // Moves made by hand reach the main conversation with its next tool result, mid-turn.

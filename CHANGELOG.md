@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4
+
+### Fixes
+
+- A ticket the main conversation sets in progress with a shell command (a script that rewrites the box, with a command that names `.claude_todo`) is now its own, as an Edit makes it: the ticket card shows the orchestrator disk, and the Orchestrator card shows while the turn runs. Before, a session that edits its todo with scripts showed Orchestrator Working with no ticket linked. A helper's command still claims nothing.
+
 ## 1.1.3
 
 ### Changes

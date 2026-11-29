@@ -527,6 +527,8 @@ test('the X button closes a ticket as done and notes on its line the date, that 
   expect(chips.length).toBeGreaterThanOrEqual(2)
   expect(new Set(chips.map(chip => chip.replace(/"key":"[^"]*"/, ''))).size).toBe(1)
   expect(chips[0]).toContain('rx=\\"5\\"')
+  // on hover the background darkens (the button's own transparent hover background is the desktop's to draw; the test engine keeps no hover props).
+  expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Button, pointed at')
   // the tip is drawn whole, not cut to fit beside the buttons.
   expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Close: no further action needed')
   await ui.press({ key: 'ticket-close-OPEN.md-#t2' })

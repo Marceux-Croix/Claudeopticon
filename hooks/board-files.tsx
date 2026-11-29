@@ -141,15 +141,19 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
             <Box position="absolute" right={ACTION_RIGHT} bottom={ACTION_BOTTOM} flexDirection="row" gap={ACTION_GAP}>
               {actions.map(action => (
                 // Plain: the glyph with no native frame. It sits centered on a drawn rounded background (), one
-                // size for every button, as the button's own hover highlight is shaped; a Box background has square corners.
+                // size for every button; a Box background has square corners. On hover the background itself darkens: a darker
+                // copy shows over it, and the button's own hover background is transparent, so no highlight of another size.
                 <Box key={keyText(`ticket-bg-${action.name}-${item.file ?? file.name}-${item.key}`)} position="relative">
                   {card(`ticket-chip-${action.name}-${item.file ?? file.name}-${item.key}`, chipSvg())}
+                  <Box position="absolute" top={0} left={0} display="none" hover={{ scope: sendScope(`${action.name}:${sentKey}`), display: 'flex' }}>
+                    {card(`ticket-chip-hover-${action.name}-${item.file ?? file.name}-${item.key}`, chipSvg(true))}
+                  </Box>
                   <Box position="absolute" top={0} left={0} width="100%" height="100%" justifyContent="center" alignItems="center">
                     <Button
                       key={keyText(action === SEND_ACTION ? `ticket-${item.file ?? file.name}-${item.key}` : `ticket-${action.name}-${item.file ?? file.name}-${item.key}`)}
                       label={action.glyph}
                       plain
-                      hover={{ scope: sendScope(`${action.name}:${sentKey}`), bold: true }}
+                      hover={{ scope: sendScope(`${action.name}:${sentKey}`), bold: true, backgroundColor: 'transparent' }}
                       onPress={() => press(action)}
                     />
                   </Box>

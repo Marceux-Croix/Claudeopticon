@@ -24,3 +24,13 @@ test('a tip label holds its whole text and grows with it', () => {
   expect(long.source).toContain('fill="#FFF"')
   expect(tipSvg('<b>').source).toContain('&lt;b&gt;')
 })
+
+test('the hover background is the same rounded shape, darker', () => {
+  const rest = chipSvg()
+  const hover = chipSvg(true)
+  expect([hover.width, hover.height]).toEqual([rest.width, rest.height])
+  expect(hover.source).toContain('rx="5"')
+  expect(hover.source).toContain('0.34')
+  expect(rest.source).toContain('0.16')
+  expect(hover.alt).not.toBe(rest.alt)
+})

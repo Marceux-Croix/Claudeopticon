@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.11
+
+### Changes
+
+- On hover, a ticket button's own background darkens, and the button's native hover background is set to transparent, so no highlight of another size shows over it.
+
 ## 1.1.10
 
 ### Fixes

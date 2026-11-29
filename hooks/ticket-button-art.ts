@@ -3,12 +3,15 @@
 import { esc } from './card-text'
 import type { Card } from './card-types'
 
-/** A ticket button's background, in CSS px: one size for every button, a little larger than its glyph. */
-export const CHIP_W = 30
-export const CHIP_H = 24
+/**
+ * A ticket button's background, in CSS px: one size for every button, the size of the button's own hover highlight,
+ * so the highlight covers it exactly (measured on the desktop 2026-11-29, about 21 by 16).
+ */
+export const CHIP_W = 21
+export const CHIP_H = 16
 
 /** The background's corner radius, as the button's own hover highlight draws it. */
-const CHIP_RX = 6
+const CHIP_RX = 4
 
 /** A gray that lets the card show through, so the background reads on light and dark cards. */
 const CHIP_FILL = 'rgba(128,128,128,0.16)'

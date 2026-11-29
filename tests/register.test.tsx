@@ -526,7 +526,7 @@ test('the X button closes a ticket as done and notes on its line the date, that 
   const chips = (await ui.findAll({ type: 'Svg' })).map(svg => JSON.stringify(svg)).filter(svg => svg.includes('aria-label=\\"Button\\"'))
   expect(chips.length).toBeGreaterThanOrEqual(2)
   expect(new Set(chips.map(chip => chip.replace(/"key":"[^"]*"/, ''))).size).toBe(1)
-  expect(chips[0]).toContain('rx=\\"6\\"')
+  expect(chips[0]).toContain('rx=\\"4\\"')
   // the tip is drawn whole, not cut to fit beside the buttons.
   expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Close: no further action needed')
   await ui.press({ key: 'ticket-close-OPEN.md-#t2' })

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.9
+
+### Fixes
+
+- A ticket button's background is the size of its hover highlight, about 21 by 16 px with a 4 px corner, so the highlight covers it exactly. In 1.1.8 the background was larger than the highlight.
+
 ## 1.1.8
 
 ### Changes

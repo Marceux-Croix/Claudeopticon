@@ -33,10 +33,11 @@ export const STOP_HIT = '\u00a0'.repeat(2)
 export const STOP_PAD_CELLS = 1
 
 /** Rows the button tip sits above the buttons' own row: clear of the drawn backgrounds, over the card's text like a tooltip. */
-export const TIP_ROWS = 2
+export const TIP_ROWS = 3
 
-/** The gap between two corner buttons: one cell, about 10 px on the desktop. */
-export const ACTION_GAP = 1
+/** The tip's label and text colors: white on dark, which reads on light and dark cards alike. */
+export const TIP_FILL = '#181A20'
+export const TIP_TEXT = '#FFFFFF'
 
 /** Cells the todo search box keeps before the buttons beside it wrap to the next line: room for the box and its Search key. */
 export const SEARCH_MIN_CELLS = 24

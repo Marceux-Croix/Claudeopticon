@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.12
+
+### Fixes
+
+- A large board no longer leaves the desktop pane blank ("has not drawn in this pane"). From 1.1.8 to 1.1.11, each ticket button's background, hover background and tip was an image of its own: 421 images and a 357 KB tree on a board of about 17 tickets, against 25 images in 1.1.7. The card's own image now draws the rounded backgrounds, each button sits on its background in a slot sized in whole percent of the card, and the tip is text on a dark label. The buttons add no image. Pointing at a button shows the desktop's own hover highlight and a bold glyph, as in 1.1.10.
+
 ## 1.1.11
 
 ### Changes

@@ -362,7 +362,7 @@ test('ticket view: an open ticket sends itself to Claude once and asks for statu
   const status = 'ticket-status-OPEN.md-ship the new parser'
   const svgs = async () => JSON.stringify(await ui.findAll({ type: 'Svg' }))
   expect((await ui.find({ key: ticket }))?.text).toContain('\u22D9')
-  expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Send to Claude')
+  expect(JSON.stringify(await ui.findAll({ type: 'Text' }))).toContain('Send to Claude')
   expect(await svgs()).toContain('Ship the new parser')
   // the status button is on every ticket, before and after a send.
   expect((await ui.find({ key: status }))?.text).toContain('?')
@@ -379,7 +379,7 @@ test('ticket view: an open ticket sends itself to Claude once and asks for statu
   expect(sent[1]).toBe(statusPrompt('.claude_todo/OPEN.md', 'Ship the new parser'))
   const working = 'ticket-status-OPEN.md-build the release notes'
   expect((await ui.find({ key: working }))?.text).toContain('?')
-  expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Ask Claude for a status update')
+  expect(JSON.stringify(await ui.findAll({ type: 'Text' }))).toContain('Ask Claude for a status update')
   await ui.press({ key: working })
   expect(sent[2]).toBe(statusPrompt('.claude_todo/OPEN.md', 'Build the release notes'))
   expect(sent.length).toBe(3)
@@ -520,17 +520,19 @@ test('the X button closes a ticket as done and notes on its line the date, that 
   expect(buttons).toContain('ticket-close-OPEN.md-#t1')
   expect(buttons).toContain('ticket-close-OPEN.md-#t2')
   expect(buttons).toContain('"plain":true')
-  // each button sits centered on its own rounded background, one drawing of one size for every button.
+  //, each button sits centered on its own rounded background, drawn in the card's own image, so the buttons add
+  // no image: a large board left the desktop pane blank when each background, hover background and tip was an image.
   const boxes = JSON.stringify(await ui.findAll({ type: 'Box' }))
   expect(boxes).toContain('ticket-bg-close-OPEN.md-#t1')
-  const chips = (await ui.findAll({ type: 'Svg' })).map(svg => JSON.stringify(svg)).filter(svg => svg.includes('aria-label=\\"Button\\"'))
-  expect(chips.length).toBeGreaterThanOrEqual(2)
-  expect(new Set(chips.map(chip => chip.replace(/"key":"[^"]*"/, ''))).size).toBe(1)
-  expect(chips[0]).toContain('rx=\\"5\\"')
-  // on hover the background darkens (the button's own transparent hover background is the desktop's to draw; the test engine keeps no hover props).
-  expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Button, pointed at')
-  // the tip is drawn whole, not cut to fit beside the buttons.
-  expect(JSON.stringify(await ui.findAll({ type: 'Svg' }))).toContain('Close: no further action needed')
+  const svgs = (await ui.findAll({ type: 'Svg' })).map(svg => JSON.stringify(svg))
+  expect(svgs.filter(svg => svg.includes('Button'))).toEqual([])
+  const cards = svgs.filter(svg => svg.includes('Review the copy') || svg.includes('Check the invoice'))
+  expect(cards.length).toBe(2)
+  for (const one of cards) {
+    expect(one).toContain('rx=\\"5\\" fill=\\"rgba(128,128,128,0.16)\\"')
+  }
+  // the tip is whole text, not cut to fit beside the buttons.
+  expect(JSON.stringify(await ui.findAll({ type: 'Text' }))).toContain('Close: no further action needed')
   await ui.press({ key: 'ticket-close-OPEN.md-#t2' })
   expect(files['/repo/.claude_todo/OPEN.md']).toMatch(/^- \[ \] #T1 Review the copy\n- \[x\] #T2 Check the invoice \(closed by the user \d{4}-\d{2}-\d{2}: no further action needed\)$/)
   // A done ticket has no X.

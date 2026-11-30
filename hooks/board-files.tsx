@@ -17,8 +17,8 @@ import { boardHead, boardWidth, cardWidth, fileCards, isTicketLong, listRowHeigh
 import { boardTargets, columnPx, columnsThatFit, itemChipId, MIN_TICKET_PX, rowsOf, searchTodo, TICKET_GAP_PX, ticketColumns, todoLedger } from './view-model'
 import { claimTickets } from './orchestrator-tickets'
 import { nowSync } from './pane-clock'
-import { ACTION_BOTTOM, ACTION_GAP, ACTION_RIGHT, CELL_PX, ITEMS_SHOWN, TIP_ROWS } from './pane-constants'
-import { chipSvg, tipSvg } from './ticket-button-art'
+import { ACTION_BOTTOM, ACTION_RIGHT, CELL_PX, ITEMS_SHOWN, TIP_FILL, TIP_ROWS, TIP_TEXT } from './pane-constants'
+import { withButtonRow } from './ticket-button-row'
 import { redraw } from './pane-redraw'
 import { presenceRoot } from './peer-sync'
 import { S, expandedFiles, hiddenCategories, layout, openText, sentTickets } from './state'
@@ -93,7 +93,7 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
     // `left` and `top`: the margin that sets the gap to the column on the left and the ticket above.
     const ticket = (item: ItemView, slotId: string, ticketW: number, left: number, top: number) => {
       const { sentKey, actions, drawn: plain } = prepare(item, ticketW)
-      const drawn = padCard(plain, left, top)
+      const { card: drawn, row } = withButtonRow(padCard(plain, left, top), actions.length)
       const press = (action: TicketAction) => {
         if (action.mark !== undefined) {
           const mark = action.mark
@@ -120,8 +120,10 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
         redraw($)
       }
 
-      // The buttons sit over the card's bottom row, which the card keeps free for them; pointing at one
-      // reveals its tip whole, a dark label above the buttons at the right edge.
+      // The buttons sit over the card's bottom row, which the card keeps free for them, each centered on a rounded background
+      // the card's own image draws: one image per card, placed in whole percent of it, so each button lands on its
+      // background at any scale. Pointing at a button reveals its tip whole, a dark label above the buttons at the right edge.
+      const slot = (key: string, width: number) => <Box key={keyText(key)} width={`${width}%`} flexShrink={0} />
       return (
         <Box key={keyText(`${prefix}-${file.id}-t-${slotId}`)} flexDirection="column" position="relative">
           {card(`${prefix}-${file.id}-c-${slotId}`, drawn)}
@@ -134,31 +136,30 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
               display="none"
               hover={{ scope: sendScope(`${action.name}:${sentKey}`), display: 'flex' }}
             >
-              {card(`${prefix}-${file.id}-tipart-${action.name}-${item.file ?? file.name}-${item.key}`, tipSvg(action.tip))}
+              <Box backgroundColor={TIP_FILL} paddingX={1}>
+                <Text color={TIP_TEXT} wrap="wrap">{action.tip}</Text>
+              </Box>
             </Box>
           ))}
-          {actions.length > 0 && (
-            <Box position="absolute" right={ACTION_RIGHT} bottom={ACTION_BOTTOM} flexDirection="row" gap={ACTION_GAP}>
-              {actions.map(action => (
-                // Plain: the glyph with no native frame. It sits centered on a drawn rounded background (), one
-                // size for every button; a Box background has square corners. On hover the background itself darkens: a darker
-                // copy shows over it, and the button's own hover background is transparent, so no highlight of another size.
-                <Box key={keyText(`ticket-bg-${action.name}-${item.file ?? file.name}-${item.key}`)} position="relative">
-                  {card(`ticket-chip-${action.name}-${item.file ?? file.name}-${item.key}`, chipSvg())}
-                  <Box position="absolute" top={0} left={0} display="none" hover={{ scope: sendScope(`${action.name}:${sentKey}`), display: 'flex' }}>
-                    {card(`ticket-chip-hover-${action.name}-${item.file ?? file.name}-${item.key}`, chipSvg(true))}
-                  </Box>
-                  <Box position="absolute" top={0} left={0} width="100%" height="100%" justifyContent="center" alignItems="center">
+          {row !== undefined && (
+            <Box position="absolute" top={0} left={0} width="100%" height="100%" flexDirection="column">
+              <Box key={keyText(`ticket-row-top-${item.file ?? file.name}-${item.key}`)} height={`${row.top}%`} flexShrink={0} />
+              <Box height={`${row.height}%`} width="100%" flexDirection="row" flexShrink={0}>
+                {slot(`ticket-row-left-${item.file ?? file.name}-${item.key}`, row.left)}
+                {actions.map((action, i) => [
+                  ...(i === 0 ? [] : [slot(`ticket-gap-${action.name}-${item.file ?? file.name}-${item.key}`, row.gap)]),
+                  // Plain: the glyph with no native frame, centered on its background ().
+                  <Box key={keyText(`ticket-bg-${action.name}-${item.file ?? file.name}-${item.key}`)} width={`${row.chip}%`} height="100%" flexShrink={0} justifyContent="center" alignItems="center">
                     <Button
                       key={keyText(action === SEND_ACTION ? `ticket-${item.file ?? file.name}-${item.key}` : `ticket-${action.name}-${item.file ?? file.name}-${item.key}`)}
                       label={action.glyph}
                       plain
-                      hover={{ scope: sendScope(`${action.name}:${sentKey}`), bold: true, backgroundColor: 'transparent' }}
+                      hover={{ scope: sendScope(`${action.name}:${sentKey}`), bold: true }}
                       onPress={() => press(action)}
                     />
-                  </Box>
-                </Box>
-              ))}
+                  </Box>,
+                ])}
+              </Box>
             </Box>
           )}
         </Box>

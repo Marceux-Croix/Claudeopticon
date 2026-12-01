@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.14
+
+### Changes
+
+- Each session keeps its agent rows, label base, cut row IDs, token series and token total in a file of its own, `sessions/<session id>.json` in the mod's data folder, not in the store. The store is one file every session shares and each write rewrites all of it; a session file is written by its session alone, whole and atomically (a temporary file moved into place). The store keeps only the small shared values, so its 4 MiB limit no longer grows with sessions. The first save moves each value of an older version out of the store into the file. A file that exists but does not read is never written over. Where the data folder cannot be used, the values stay in the store as before. A cleared session's file is removed with its keys.
+
 ## 1.1.13
 
 ### Changes

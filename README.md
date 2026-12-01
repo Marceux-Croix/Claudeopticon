@@ -285,7 +285,7 @@ The mod keeps these keys in the engine's store, each per session ID unless noted
 
 | Key | Holds |
 | --- | --- |
-| `agents:<session id>` | The last 200 agent rows: description, a brief of at most 600 characters, model, status, times, tool calls, progress, claims. A finished agent's row keeps no brief, step, progress or automatic links |
+| `agents:<session id>` | In the session file (in the store only where the data folder cannot be used). The last 200 agent rows: description, a brief of at most 600 characters, model, status, times, tool calls, progress, claims. A finished agent's row keeps no brief, step, progress or automatic links |
 | `agents-base:<session id>`, `agents-cut:<session id>` | How many agents came before the first kept row, and the IDs of up to 5000 rows cut from it, so labels stay fixed |
 | `series:<session id>` | The graph points, at most 2000 per line, and the compaction marks |
 | `tokens:<session id>` | The session token total and the count at the last compaction |
@@ -298,7 +298,7 @@ The mod keeps these keys in the engine's store, each per session ID unless noted
 | `reserved:<repo root>` | The IDs the mod named and has not yet seen in a file, for 2 hours |
 | `sessions-recent`, `sessions-dropping` | The list of the last 20 sessions, and sessions waiting to be cleared |
 
-The store keeps the last 20 sessions. A session older than that is cleared only if it has not noted itself in the last hour; a running session notes itself every 10 minutes. A session found clearable waits 20 more minutes before its keys go, its presence record and told notes included. A session that holds keys but is missing from the list is cleared the same way. The store is one file every session shares, and each write rewrites all of it: the token total, the graph points and the agent rows are written at most every 20 seconds, and at the end of each turn and of the session.
+The store keeps the last 20 sessions. A session older than that is cleared only if it has not noted itself in the last hour; a running session notes itself every 10 minutes. A session found clearable waits 20 more minutes before its keys go, its presence record and told notes included. A session that holds keys but is missing from the list is cleared the same way. The store is one file every session shares, and each write rewrites all of it, so each session keeps its agent rows, label base, cut row IDs, graph points and token total in a file of its own, `sessions/<session id>.json` in the mod's data folder (`CLAUDE_PLUGIN_DATA`). That file is written at most every 20 seconds, and at the end of each turn and of the session. A cleared session's file is removed. Where the data folder cannot be used, these values stay in the store, as before.
 
 ### What the mod hides
 

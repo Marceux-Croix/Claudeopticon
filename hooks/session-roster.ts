@@ -5,6 +5,7 @@ import { clock } from './card-format'
 import { CLEARED_PREFIXES, isOldSessionList, KEPT_DROPPING, liveSessionIds, nextDropping, nextSessions, readDropping, storedSessionIds } from './kept-records'
 import { SAVE_FAILS_TOAST } from './pane-constants'
 import { S, saved } from './state'
+import { fileSessionIds, removeSessionFile } from './session-file'
 import { storeDelete, storeSet, tryGet, tryKeys } from './store-access'
 import { showToast } from './toasts'
 
@@ -63,7 +64,9 @@ async function noteSession($: EngineInterface, time: number): Promise<void> {
   // through the same two steps as a dropped one, so a live session whose note was lost notes itself again first.
   const listedIds = new Set(list.map(entry => entry[0]))
   const keysGot = await tryKeys($)
-  const orphans = keysGot.ok ? [...storedSessionIds(keysGot.keys)].filter(id => id !== me && !listedIds.has(id) && !dropped.includes(id)) : []
+  // A session file counts as a key does: a session gone from the list loses its file too.
+  const holders = keysGot.ok ? new Set([...storedSessionIds(keysGot.keys), ...(await fileSessionIds($))]) : new Set<string>()
+  const orphans = [...holders].filter(id => id !== me && !listedIds.has(id) && !dropped.includes(id))
   const droppedTimed = [...dropped.filter(one => !untimed.includes(one)), ...orphans]
   if (droppedTimed.length > 0) {
     const queued = await tryGet($, 'sessions-dropping')
@@ -110,6 +113,7 @@ async function noteSession($: EngineInterface, time: number): Promise<void> {
   // Keys are removed, not overwritten with null, so a cleared session leaves nothing in the store.
   const stored = keysGot.ok ? new Set(keysGot.keys) : undefined
   for (const id of clear) {
+    await removeSessionFile($, id).catch(() => undefined)
     for (const prefix of CLEARED_PREFIXES) {
       const key = `${prefix}:${id}`
       if (stored === undefined || stored.has(key)) {

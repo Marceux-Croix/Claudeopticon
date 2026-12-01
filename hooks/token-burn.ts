@@ -10,7 +10,7 @@ import { CLOCK_MS } from './pane-constants'
 import { redraw } from './pane-redraw'
 import { seedTrace } from './series-trace'
 import { S, stalledKeys } from './state'
-import { tryGet } from './store-access'
+import { readKept } from './session-file'
 
 async function burnKey($: EngineInterface): Promise<string> {
   return `tokens:${await $.session.id()}`
@@ -29,7 +29,7 @@ export function readUsage($: EngineInterface): Promise<void> {
     return Promise.resolve()
   }
   burnLoading ??= (async () => {
-    const got = await tryGet($, await burnKey($))
+    const got = await readKept($, await burnKey($))
     if (!got.ok) {
       throw new Error('store read failed')
     }

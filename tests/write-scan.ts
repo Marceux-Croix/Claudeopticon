@@ -18,6 +18,9 @@ export const WRITE_LAYER = { file: 'todo-io.ts', fn: 'writeIfUnchanged' }
 
 /** The writes of files that are no todo file, each where it stands, and why it may stay. */
 export const ALLOWED_WRITES: readonly AllowedCall[] = [
+  { file: 'session-file.ts', fn: 'writeDoc', line: 'await fsBounded($, () => $.fs.write(temp, text))', reason: 'writes the session file of the mod data folder, no todo file' },
+  { file: 'session-file.ts', fn: 'writeDoc', line: 'await fsBounded($, () => $.fs.write(path, text))', reason: 'writes the session file of the mod data folder, no todo file' },
+  { file: 'session-file.ts', fn: 'removeSessionFile', line: "await fsBounded($, () => $.fs.write(path, '{}')).catch(() => undefined)", reason: 'empties a cleared session file where rm fails, no todo file' },
   { file: 'category-book.ts', fn: 'backUpBookNow', line: 'await $.fs.write(name, raw)', reason: 'writes a backup of categories.json, no todo file' },
   { file: 'category-sort.ts', fn: 'sortItems', line: 'await $.fs.write(`${S.bookDir}/categories.json`, written)', reason: 'writes categories.json, no todo file; read and compared first' },
   { file: 'category-sort.ts', fn: 'recategorize', line: 'await $.fs.write(`${S.bookDir}/categories.json`, written)', reason: 'writes categories.json, no todo file; read and compared first' },

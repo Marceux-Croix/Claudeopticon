@@ -19,7 +19,7 @@ import { seedTrace, seriesKey } from './series-trace'
 import { isSaveDue, settledWrites, trackWrite } from './save-cadence'
 import { pruneSessions } from './session-roster'
 import { S, cutRowIds, loadedGroups, matchedAgents, orchTickets, saved } from './state'
-import { storeSet, tryGet } from './store-access'
+import { readKept, writeKept } from './session-file'
 import { showToast } from './toasts'
 
 async function agentsKey($: EngineInterface): Promise<string> {
@@ -81,7 +81,7 @@ async function readStores($: EngineInterface): Promise<void> {
     title: async () => [await orchTitleKey($)],
     series: async () => [await seriesKey($)],
   }
-  const reads = await Promise.all(want.map(async group => ({ group, got: await Promise.all((await keyOf[group]()).map(key => tryGet($, key))) })))
+  const reads = await Promise.all(want.map(async group => ({ group, got: await Promise.all((await keyOf[group]()).map(key => readKept($, key))) })))
   // The clock is read before any merge: the series read bounds kept points by it, and a clock nothing has read yet is 0, which would drop every kept point as future.
   S.wallMs = Math.max(S.wallMs, await $.clock.now())
   // From here to the end there is no await: each merge is one step, and its group turns loaded with it.
@@ -193,7 +193,7 @@ function saveKey($: EngineInterface, name: string, prefix: string, stamp: unknow
     return
   }
   writing.set(name, stamp)
-  void trackWrite($.session.id().then(id => storeSet($, `${prefix}:${id}`, value)))
+  void trackWrite($.session.id().then(id => writeKept($, `${prefix}:${id}`, value)))
     .then(
       () => {
         saved.set(name, stamp)

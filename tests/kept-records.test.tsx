@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cutReturnSlots, forgottenCut, isOldSessionList, KEPT_AGENTS, KEPT_SESSIONS, liveSessionIds, MAX_BASE, nextDropping, nextSessions, readDropping, readKeptAgents, readKeptBase, readKeptBlocks, readKeptCut, SESSION_DROP_CONFIRM_MS, SESSION_LIVE_MS, SESSION_TOUCH_MS, STORED_BRIEF, storedBrief } from '../hooks/kept-records'
+import { cutReturnSlots, forgottenCut, isOldSessionList, KEPT_AGENTS, KEPT_SESSIONS, liveSessionIds, MAX_BASE, nextDropping, nextSessions, readDropping, readKeptAgents, readKeptBase, readKeptBlocks, readKeptCut, SESSION_DROP_CONFIRM_MS, SESSION_LIVE_MS, SESSION_TOUCH_MS, STORED_BRIEF, storedBrief, storedRow, storedSessionIds } from '../hooks/kept-records'
 import { readKeptUsage } from '../hooks/token-usage'
 
 const ROW = { id: 'old', description: 'Old work', type: 'engineer', status: 'completed', startedAt: 0, toolCalls: 3, brief: 'old work' }
@@ -401,4 +401,19 @@ test('a stored brief never ends in half a surrogate pair, whichever way the cut 
 test('liveSessionIds counts a note of the future as live, and a note SESSION_LIVE_MS old as not', () => {
   const live = liveSessionIds([['future', 5_000_000], ['edge', 1_000_000 - SESSION_LIVE_MS], ['inside', 1_000_000 - SESSION_LIVE_MS + 1]], 1_000_000)
   expect([...live].sort()).toEqual(['future', 'inside'])
+})
+
+test('storedSessionIds finds each session that holds a per-session key, and nothing else', () => {
+  const ids = storedSessionIds(['agents:a', 'presence:b', 'told-notes:c', 'sessions-recent', 'scroll:d', 'agents:', 'duplicates-meta', 'series:a'])
+  expect([...ids].sort()).toEqual(['a', 'b', 'c'])
+})
+
+test('an ended row is stored without the fields only a live row uses; a live row keeps them', () => {
+  const live = { id: 'a1', description: 'Parser #T1', type: 'engineer', status: 'running' as const, startedAt: 1, toolCalls: 3, brief: 'work on #t1', doing: 'Bash: test', progress: { done: 1, total: 2 }, claims: ['#t1'], autoClaims: ['#t2'], tokens: 9 }
+  expect(storedRow(live)).toEqual(live)
+  const ended = { ...live, status: 'completed' as const, endedAt: 5 }
+  const slim = storedRow(ended)
+  expect(slim).toEqual({ id: 'a1', description: 'Parser #T1', type: 'engineer', status: 'completed', startedAt: 1, toolCalls: 3, brief: '', claims: ['#t1'], tokens: 9, endedAt: 5 })
+  // What the store reads back is a valid row.
+  expect(readKeptAgents([slim])).toEqual([slim])
 })

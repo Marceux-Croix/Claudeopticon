@@ -460,6 +460,8 @@ test('compacting the conversation records a marker and a drop in the stored seri
   const used = { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 20_000, cache_creation_input_tokens: 0, model: 'm' }
   await step($, used)
   await $.session.compact({ messages: [{ role: 'user', text: 'hi', toolUses: [] }] } as never).catch(() => undefined)
+  // The token total and the series are saved in batches (T00DK): a turn's end flushes them.
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't-flush' } as never).catch(() => undefined)
   expect((store.get('tokens:sess-1') as { atCompact?: number }).atCompact).toBe(21_500)
   // The series is stored a few microtasks after the redraw.
   for (let i = 0; i < 10; i += 1) {

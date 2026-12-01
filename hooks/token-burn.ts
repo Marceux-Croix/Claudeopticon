@@ -10,7 +10,7 @@ import { CLOCK_MS } from './pane-constants'
 import { redraw } from './pane-redraw'
 import { seedTrace } from './series-trace'
 import { S, stalledKeys } from './state'
-import { storeSet, tryGet } from './store-access'
+import { tryGet } from './store-access'
 
 async function burnKey($: EngineInterface): Promise<string> {
   return `tokens:${await $.session.id()}`
@@ -75,10 +75,8 @@ async function addBurn($: EngineInterface, used: number, isCompact = false): Pro
   // The plot: the count since the last compaction, a point per request (coalesced per QUANT_MS step); a compaction is a marker and a fall to zero.
   // Series-level: the compactions and seeds are re-timed with the token points.
   S.series = isCompact ? addCompact(S.series, time) : addTokens(S.series, time, S.usage.tokens - (S.usage.atCompact ?? 0), add)
-  // Not stored while the stored count is unread: the next report, after a read that worked, adds this one to it.
-  if (S.isBurnLoaded) {
-    await storeSet($, await burnKey($), S.usage).catch(() => undefined)
-  }
+  // Stored with the other saves, at most every SAVE_EVERY_MS and at a turn's end, not with each request; not
+  // while the stored count is unread: the next report, after a read that worked, adds this one to it.
   // Redraw at most every CLOCK_MS; the tick draws a report that came sooner. Timed with elapsedSince: a clock set back never stops the redraws for its length.
   const sinceDraw = elapsedSince(S.lastBurnDraw, time)
   S.lastBurnDraw = sinceDraw.from

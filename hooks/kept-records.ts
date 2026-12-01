@@ -177,6 +177,26 @@ export const KEPT_SESSIONS = 20
 /** The per-session store keys pruning removes. `archived` is no longer written (the board has no Done column); old keys of it are still pruned. `reserved`: the reservation key of a session with neither a repo nor a todo folder. */
 export const SESSION_PREFIXES = ['agents', 'agents-base', 'archived', 'series', 'orchestrator', 'orchestrator-title', 'planned', 'tokens', 'archive-wrote', 'reserved', 'agents-cut'] as const
 
+/** The per-session keys a cleared session loses: its own keys, its presence record and its told notes. */
+export const CLEARED_PREFIXES = [...SESSION_PREFIXES, 'presence', 'told-notes'] as const
+
+/**
+ * The session IDs that hold a per-session key among `keys`. A session that left the session list in a write
+ * race was never found dropped, so its keys stayed for good; the sweep finds it here.
+ */
+export function storedSessionIds(keys: readonly string[]): Set<string> {
+  const prefixes = new Set<string>(CLEARED_PREFIXES)
+  const ids = new Set<string>()
+  for (const key of keys) {
+    const at = key.indexOf(':')
+    if (at > 0 && prefixes.has(key.slice(0, at)) && at < key.length - 1) {
+      ids.add(key.slice(at + 1))
+    }
+  }
+
+  return ids
+}
+
 /** How often a running session notes itself in the session list again, and how long a note keeps a session from pruning. */
 export const SESSION_TOUCH_MS = 10 * 60_000
 export const SESSION_LIVE_MS = 6 * SESSION_TOUCH_MS
@@ -360,4 +380,21 @@ function cutBrief(text: string): string {
     }
     headLength = STORED_BRIEF - suffix.length
   }
+}
+
+/**
+ * The row as the store keeps it. A live row is kept whole, its brief cut (storedBrief). An ended row keeps only
+ * what a finished card draws and what a resume needs: its brief, its own report's step and progress and its auto claims
+ * link only a live agent, so they are not stored. Its claims are kept: an agent resumed after a reload still links its
+ * tickets by them, and by the IDs in its description. A row in memory keeps every field.
+ */
+export function storedRow(row: AgentRow): AgentRow {
+  if (!isEnded(row.status)) {
+    const brief = storedBrief(row.brief)
+
+    return brief === row.brief ? row : { ...row, brief }
+  }
+  const { doing: _doing, progress: _progress, autoClaims: _autoClaims, ...kept } = row
+
+  return { ...kept, brief: '' }
 }

@@ -4,6 +4,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { KEPT_SESSIONS, readKeptReserved, readKeptWrote, STORED_BRIEF, storedBrief } from '../hooks/kept-records'
+import { SAVE_EVERY_MS } from '../hooks/save-cadence'
 
 declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
 
@@ -233,11 +234,15 @@ test('a failed read of the token count is not stored over, and the count joins t
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   const usage = { input_tokens: 10, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
   await step()
+  // The token total is saved in batches (T00DK): a turn's end flushes it, even while the read of the stored count fails.
+  const flush = (id: string) => $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: id } as never).catch(() => undefined)
+  await flush('f1')
   expect(sets.filter(one => one.key === 'tokens:sess-1')).toEqual([])
   expect(store.get('tokens:sess-1')).toEqual({ tokens: 1000, since: 5 })
   isDown = false
   await clock.advance(1000)
   await step()
+  await flush('f2')
   expect((store.get('tokens:sess-1') as { tokens: number }).tokens).toBe(1020)
 })
 
@@ -250,8 +255,9 @@ test('a store write that failed once is tried again with the next redraw', async
   on('agent.list', () => ({ value: [{ id: 'new', description: 'New', type: 'engineer', status: 'running' }] }) as never)
   await begin($)
   expect(store.get('agents:sess-1')).toBeUndefined()
-  await clock.advance(6000)
-  await clock.advance(6000)
+  // The rows are saved in batches (T00DK): the retry waits for the next due save, SAVE_EVERY_MS after the failed one.
+  await clock.advance(SAVE_EVERY_MS)
+  await clock.advance(SAVE_EVERY_MS)
   expect(attempts.get('agents:sess-1')).toBeGreaterThanOrEqual(2)
   expect(ids(store.get('agents:sess-1'))).toEqual(['new'])
 })

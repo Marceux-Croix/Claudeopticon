@@ -104,7 +104,7 @@ const peerRecord = (mine: Mine, over: Record<string, unknown> = {}) => ({ v: 1, 
 let folder = ''
 const ticketOf = (_mine: Mine, key: string) => `${folder}/OPEN.md\t${key}`
 
-test('a session stores its presence record: root, held tickets and the name Claude reported, cleaned', async ($, on) => {
+test('a session stores its presence record: root, held tickets and the name Claude reported, cleaned', { timeoutMs: 60_000 }, async ($, on) => {
   const { clock, store } = setup($, on)
   setTodo('- [~] #T1 Ship the parser\n- [~] #T2 Review the copy')
   const ui = await open($)
@@ -118,8 +118,8 @@ test('a session stores its presence record: root, held tickets and the name Clau
   const next = store.get('presence:sess-1') as Mine
   expect(next.tickets).toEqual([ticketOf(next, '#t2')])
   expect(next.name).toBe('My session')
-  // A heartbeat: the record is stored again 5 s later with a newer time.
-  await run(clock, 6)
+  // A heartbeat: the record is stored again 30 s later with a newer time.
+  await run(clock, 31)
   expect((store.get('presence:sess-1') as Mine).seenAt).toBeGreaterThan(next.seenAt)
   expect(ui).toBeDefined()
 })

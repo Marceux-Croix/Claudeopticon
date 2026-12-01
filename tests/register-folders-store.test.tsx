@@ -311,3 +311,46 @@ test('a session dropped while the queue of dropped sessions cannot be read still
   }
   expect(store.get(`agents:${OLD}`)).toBeNull()
 })
+
+/**
+ * #T00DI: a session missing from the list (it left in a write race, so it was never dropped) still holds keys. The sweep
+ * finds it in the key listing and clears every key it holds, presence and told notes included, after the confirm window;
+ * a live session that notes itself again in that window keeps its keys.
+ */
+test('a session that left the list in a race has its keys removed; one that notes itself again keeps them', { timeoutMs: 180_000 } as never, async ($, on) => {
+  const clock = mock.clock(on)
+  const files: Record<string, string> = { '/repo/.claude_todo/TODO.md': '- [ ] #T1 Fix' }
+  const { store } = repoWith(on, files, { listed: ['.claude_todo/TODO.md'] })
+  const deleted: string[] = []
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  on('store.delete', (_$, e) => {
+    deleted.push((e as { key: string }).key)
+    store.delete((e as { key: string }).key)
+
+    return { value: undefined } as never
+  })
+  const LOST = 'lost-session'
+  const ALIVE = 'alive-session'
+  for (const prefix of ['agents', 'series', 'tokens', 'presence', 'told-notes']) {
+    store.set(`${prefix}:${LOST}`, prefix === 'agents' ? [{ id: 'x' }] : {})
+    store.set(`${prefix}:${ALIVE}`, prefix === 'agents' ? [{ id: 'y' }] : {})
+  }
+  store.set('sessions-recent', [])
+  await $.session.start({ cwd: '/repo' } as never).catch(() => undefined)
+  await open($)
+  for (let s = 0; s < 60; s += 1) {
+    // ALIVE notes itself every 10 minutes, as a running session does; LOST never does.
+    if (s % 10 === 5) {
+      const list = (store.get('sessions-recent') as [string, number][] | undefined) ?? []
+      store.set('sessions-recent', [...list.filter(one => one[0] !== ALIVE), [ALIVE, clock.now()]])
+    }
+    await clock.advance(60_000)
+  }
+  for (const prefix of ['agents', 'series', 'tokens', 'presence', 'told-notes']) {
+    expect(store.has(`${prefix}:${LOST}`)).toBe(false)
+    expect(store.has(`${prefix}:${ALIVE}`)).toBe(true)
+  }
+  expect(deleted).toContain(`presence:${LOST}`)
+  // Only keys that exist are removed.
+  expect(deleted).not.toContain(`archived:${LOST}`)
+})

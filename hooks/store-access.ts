@@ -47,3 +47,23 @@ export function tryGet($: EngineInterface, key: string): Promise<Got> {
 export function storeSet($: EngineInterface, key: string, value: unknown): Promise<void> {
   return storeCall($, key, () => $.store.set(key, value)).then(() => undefined)
 }
+
+/** A listing of every store key, bounded as a read is; a failure is not an empty store. */
+export function tryKeys($: EngineInterface): Promise<{ ok: true; keys: string[] } | { ok: false }> {
+  return storeCall($, 'keys', () => $.store.keys())
+    .then(
+      keys => (Array.isArray(keys) ? { ok: true as const, keys: keys.filter((key): key is string => typeof key === 'string') } : { ok: false as const }),
+      () => ({ ok: false as const }),
+    )
+}
+
+/**
+ * Removes `key` from the store, bounded as a write is. A store that cannot delete gets the key overwritten with
+ * null, which every reader treats as absent, as before.
+ */
+export function storeDelete($: EngineInterface, key: string): Promise<void> {
+  return storeCall($, key, () => $.store.delete(key)).then(
+    () => undefined,
+    () => storeSet($, key, null),
+  )
+}

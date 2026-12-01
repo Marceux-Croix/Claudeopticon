@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.13
+
+### Changes
+
+- The store is written far less often. It is one JSON file every session shares, and each write rewrites all of it: measured on 2026-12-01 at 1.69 MB, rewritten about 44 times a minute. The token total, the graph points and the agent rows are now written at most every 20 seconds, and at once at the end of each turn and of the session. A hot reload can lose up to 20 seconds of counts.
+- A session's presence record is written every 30 seconds while nothing in it changes, not every 5; a change still writes at once. The peer heartbeat was about half of all store writes.
+- A finished agent's stored row leaves out what only a live agent uses: its brief, current step, progress and automatic ticket links.
+- When a finished agent is still open 10 minutes after it finished, because nothing stopped it, the mod names it to Claude once, with its task ID, and asks Claude to stop it with TaskStop unless it will send it follow-up work. The rules text says the same.
+
+### Fixes
+
+- The store kept the data of sessions that left the session list in a write race, for good: 86 sessions were kept against the 20 meant. Each session note now also finds the sessions that hold keys but are not in the list, and clears them in the same two steps, so a live session keeps its keys. A cleared session's presence record and told notes go too, and keys are removed, not overwritten with null. The store has a 4 MiB limit, past which every write is refused.
+
 ## 1.1.12
 
 ### Fixes

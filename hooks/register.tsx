@@ -16,6 +16,7 @@ import { start } from './tick-loop'
 import { moveTicket } from './ticket-move'
 import { freshTodoFiles, scan } from './todo-scan'
 import { burnInOrder, unlessStoreWaits } from './token-burn'
+import { flushSaves } from './kept-store'
 import { onToolCall } from './tool-call-hook'
 import { onTurnComplete, onTurnStep } from './turn-hooks'
 
@@ -91,6 +92,13 @@ export const register: Register = (on, options) => {
     }
 
     return done
+  })
+
+  // The session's end stores what changed since the last save.
+  on('session.end', async ($, e, next) => {
+    await unlessStoreWaits(flushSaves($))
+
+    return next(e)
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => renderPane($, e, PANE))

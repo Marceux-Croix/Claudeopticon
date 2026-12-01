@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import { clock } from './card-format'
 import { SESSION_NAME_NOTE, peerClaimedLine } from './claude-notes'
 import type { OrchestratorEntry } from './orchestrator-history'
-import { buildPresence, holdings, peerHolds, peerIds, PEER_DIM_MS, PEERS_EVERY_MS, PRESENCE_EVERY_MS, presenceKey, readPresence, samePresence, waitOver } from './peer-sessions'
+import { buildPresence, holdings, peerHolds, peerIds, PEER_DIM_MS, PEERS_EVERY_MS, PRESENCE_EVERY_MS, PRESENCE_RETRY_MS, presenceKey, readPresence, samePresence, waitOver } from './peer-sessions'
 import type { PeerClaim, Presence } from './peer-sessions'
 import { callDetail, callSummary } from './tool-calls'
 import { sessionOf } from './id-reservations'
@@ -20,7 +20,7 @@ let presenceAt: number | undefined
 
 let peersAt: number | undefined
 
-/** When the last presence write failed: the retry waits PRESENCE_EVERY_MS from it. */
+/** When the last presence write failed: the retry waits PRESENCE_RETRY_MS from it. */
 let presenceFailedAt: number | undefined
 
 let isPeerBusy = false
@@ -77,10 +77,10 @@ export async function peerStep($: EngineInterface, now: number): Promise<void> {
     // Each wait is timed with waitOver: after a clock set back it starts over from the new time and is not held until the old one.
     const written = waitOver(presenceAt, now, PRESENCE_EVERY_MS)
     presenceAt = written.from
-    const retry = waitOver(presenceFailedAt, now, PRESENCE_EVERY_MS)
+    const retry = waitOver(presenceFailedAt, now, PRESENCE_RETRY_MS)
     presenceFailedAt = retry.from
     // Not written while the stored name was not read and none is known: the record would carry no name and replace the stored one.
-    // After a failed write the retry waits PRESENCE_EVERY_MS, not one tick.
+    // After a failed write the retry waits PRESENCE_RETRY_MS, not one tick.
     if ((isNameRead || S.sessionName !== undefined) && (!samePresence(lastPresence, next) || written.isOver) && retry.isOver) {
       presenceAt = now
       await storeSet($, presenceKey(me), next).then(

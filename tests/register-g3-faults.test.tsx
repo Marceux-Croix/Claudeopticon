@@ -4,6 +4,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { readKeptTickets } from '../hooks/kept-records'
+import { SAVE_EVERY_MS } from '../hooks/save-cadence'
 
 declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
 
@@ -147,7 +148,8 @@ for (const failing of ['agents:sess-1', 'orchestrator-title:sess-1', 'series:ses
     for await (const _chunk of $.turn.step({ turnId: 't1', index: 0, model: 'm', messageCount: 1 } as never)) {
       // A step with no chunks: its result carries the usage.
     }
-    await clock.advance(6000)
+    // The saves of the tokens, series and rows are batched (T00DK): make the next one due.
+    await clock.advance(SAVE_EVERY_MS)
     const group = failing === 'agents:sess-1' ? ['agents:sess-1', 'agents-base:sess-1', 'agents-cut:sess-1'] : [failing]
     expect(sets.filter(key => group.includes(key))).toEqual([])
     if (failing === 'series:sess-1') {
@@ -276,7 +278,7 @@ test('a session pruned while it runs stores its rows again', async ($, on) => {
   const clock = mock.clock(on)
   const { store } = rig(on, {}, { agents: () => [LIVE] })
   await $.session.start({ cwd: '/repo' } as never).catch(() => undefined)
-  await clock.advance(6000)
+  await clock.advance(SAVE_EVERY_MS)
   expect(kept(store, 'agents:sess-1')?.map(row => row.id)).toEqual(['a1'])
   // Another session's start pruned this one: the list lost it and its keys are null.
   store.set('sessions-recent', Array.from({ length: 20 }, (_, i) => `n${i}`))
@@ -319,13 +321,15 @@ for (const [label, live, base] of [['the cut rows ended', (i: number) => i === 2
     const { store } = rig(on, {}, { agents: () => listed })
     await openPane($)
     await turnOf($, 'r229')
-    await clock.advance(6000)
+    // Two batched saves (T00DK) settle the rows, as the 6 s of ticks did before.
+    await clock.advance(SAVE_EVERY_MS)
+    await clock.advance(SAVE_EVERY_MS)
     expect(store.get('agents-base:sess-1')).toBe(base)
     const first = kept(store, 'agents:sess-1')![0]!.id
     for (let i = 0; i < 10; i += 1) {
       await clock.advance(1000)
     }
-    await clock.advance(6000)
+    await clock.advance(SAVE_EVERY_MS)
     expect(store.get('agents-base:sess-1')).toBe(base)
     expect(kept(store, 'agents:sess-1')![0]!.id).toBe(first)
     expect(kept(store, 'agents:sess-1')!.length).toBe(200)
@@ -383,10 +387,13 @@ test('an agent that ran for ten minutes and drops from the list is not ended at 
   isListed = false
   await clock.advance(2000)
   await clock.advance(6000)
+  // The rows are saved in batches (T00DK): a turn's end flushes them, so the store shows the state after 8 s.
+  await turnOf($, 'a1')
   expect(kept(store, 'agents:sess-1')?.[0]?.status).toBe('running')
   for (let i = 0; i < 20; i += 1) {
     await clock.advance(1000)
   }
+  await turnOf($, 'a1')
   expect(kept(store, 'agents:sess-1')?.[0]?.status).toBe('ended')
 })
 

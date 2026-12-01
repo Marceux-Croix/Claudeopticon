@@ -113,6 +113,14 @@ export function endedNote(label: string, how: string, items: readonly TodoItem[]
   return `${label} ${how}. Its tickets are still open or in progress: ${nudgeList(items)}. Close each one whose work is done. ${DATA_MARK}`
 }
 
+/**
+ * The note for a finished agent nobody stopped: `label` is its pane label, `id` the task ID TaskStop takes, `at`
+ * the local time it finished. Claude may keep it open on purpose, to send it follow-up work.
+ */
+export function unstoppedNote(label: string, id: string, at: string): string {
+  return `${label} (task ${id}) finished at ${at} and is not stopped. Stop it with TaskStop, unless you will send it follow-up work.`
+}
+
 /** The prompt line for the orchestrator's tickets still in progress; none for no ticket. */
 export function stillOpenNote(items: readonly TodoItem[]): string | undefined {
   return items.length === 0 ? undefined : `Still in progress from earlier: ${nudgeList(items)}. Close any whose work is done. ${DATA_MARK}`

@@ -206,6 +206,8 @@ for (const [label, usage] of [
     await step($, GOOD)
     await step($, usage)
     await step($, GOOD)
+    // The token total is saved in batches (T00DK): a turn's end flushes it.
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1' } as never).catch(() => undefined)
     const kept = store.get('tokens:sess-1') as { tokens: number | null }
     expect(kept.tokens).toBe(4500)
     const ui = await openJ5($)

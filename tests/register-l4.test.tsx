@@ -4,6 +4,8 @@
 // folder (127). Each test has its own fakes; nothing here is shared with register.test.tsx.
 import { expect, mock, test } from 'claude-code/testing'
 
+import { SAVE_EVERY_MS } from '../hooks/save-cadence'
+
 type Ctx = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
 type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 type Clock = ReturnType<typeof mock.clock>
@@ -212,7 +214,8 @@ const rowsOf = (store: Map<string, unknown>) => (store.get('agents:sess-1') as {
     for (let i = 0; i < 7; i += 1) {
       await $.tool.call({ tool: 'Bash', command: 'ls', description: 'list', agentId: 'a1' } as never)
     }
-    await clock.advance(6000)
+    // The rows are saved in batches (T00DK): make the next save due before each read of the store.
+    await clock.advance(SAVE_EVERY_MS)
     expect(rowsOf(store).map(row => `${row.id}:${row.toolCalls}`)).toEqual(['a1:7', 'a2:0'])
     // a1 ends: one note names it.
     listed[0]!.status = 'completed'
@@ -225,7 +228,7 @@ const rowsOf = (store: Map<string, unknown>) => (store.get('agents:sess-1') as {
     nextId = 'a1'
     listed[0]!.status = 'running'
     await $.agent.spawn({ prompt: 'Work on #T0001 again', description: 'Task a1', subagentType: 'engineer' } as never)
-    await clock.advance(6000)
+    await clock.advance(SAVE_EVERY_MS)
     expect(rowsOf(store).map(row => `${row.id}:${row.toolCalls}:${row.status}`)).toEqual(['a1:7:running', 'a2:0:running'])
     expect(prompts.filter(one => one.includes('again')).length).toBeGreaterThan(matchesBefore)
     // Its second end is noted too.
@@ -292,6 +295,8 @@ const rowsOf = (store: Map<string, unknown>) => (store.get('agents:sess-1') as {
       } else {
         await $.prompt.submit({ text: '<task-notification><task-id>a1</task-id><status>completed</status></task-notification>', origin: { kind: 'task-notification' } } as never)
       }
+      // A turn's end flushes the batched saves (T00DK), so the store holds the ended row.
+      await $.turn.complete({ turnId: 't0' } as never)
       await clock.advance(10)
       const endedAt = rowsOf(store)[0]?.endedAt
       expect(endedAt).toBeDefined()
@@ -305,7 +310,7 @@ const rowsOf = (store: Map<string, unknown>) => (store.get('agents:sess-1') as {
       // A list that says it ended is taken; the end time stays the one this session saw.
       status = 'killed'
       await $.turn.complete({ agentId: 'a1', turnId: 't' } as never)
-      await clock.advance(6000)
+      await clock.advance(SAVE_EVERY_MS)
       expect(rowsOf(store).map(row => `${row.status}@${row.endedAt}`)).toEqual([`killed@${endedAt}`])
     })
   }
@@ -321,6 +326,8 @@ const rowsOf = (store: Map<string, unknown>) => (store.get('agents:sess-1') as {
     await clock.advance(6000)
     status = 'completed'
     await clock.advance(6000)
+    // A turn's end flushes the batched saves (T00DK).
+    await $.turn.complete({ agentId: 'a1', turnId: 't1' } as never)
     expect(rowsOf(store).map(row => row.status)).toEqual(['completed'])
     status = 'running'
     await $.turn.complete({ agentId: 'a1', turnId: 't' } as never)

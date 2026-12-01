@@ -21,7 +21,8 @@ import { bookKeep } from './category-sort'
 import { loadAgents } from './kept-store'
 import { CLOCK_MS } from './pane-constants'
 import { redraw } from './pane-redraw'
-import { noteEnds } from './pending-notes'
+import { noteEnds, noteUnstopped } from './pending-notes'
+import { dueUnstopped } from './unstopped-agents'
 import { S, claimCheckedAt, cutRowIds, endedHere, loadedGroups, matchFailures, matchedAgents, namedAt, nudgedAgents, orchTickets, pendingTokens, pendingTools, seenTurns, sortTries, stepModels, waitingHere } from './state'
 import { showToast } from './toasts'
 import { readUsage } from './token-burn'
@@ -174,6 +175,8 @@ export async function refreshAgents($: EngineInterface, isForced = false): Promi
   }
   const next = [...known.values()]
   noteEnds(rows, next)
+  // A finished agent left open is named to Claude once, after its dispatcher had its turn.
+  noteUnstopped(next, dueUnstopped(listed, waitingHere, time), time)
   setRows(next)
   S.lastClock = time
   // Only the latest refresh to start sets the view time: one that read its time earlier can finish after a later one, and must not step the time back.

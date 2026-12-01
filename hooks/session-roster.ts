@@ -2,10 +2,10 @@
 
 import type { EngineInterface } from 'claude-code'
 import { clock } from './card-format'
-import { isOldSessionList, KEPT_DROPPING, liveSessionIds, nextDropping, nextSessions, readDropping, SESSION_PREFIXES } from './kept-records'
+import { CLEARED_PREFIXES, isOldSessionList, KEPT_DROPPING, liveSessionIds, nextDropping, nextSessions, readDropping, storedSessionIds } from './kept-records'
 import { SAVE_FAILS_TOAST } from './pane-constants'
 import { S, saved } from './state'
-import { storeSet, tryGet } from './store-access'
+import { storeDelete, storeSet, tryGet, tryKeys } from './store-access'
 import { showToast } from './toasts'
 
 /** The notes that failed in a row, and whether the toast that says so is shown (it clears with the next note that is stored). */
@@ -59,7 +59,12 @@ async function noteSession($: EngineInterface, time: number): Promise<void> {
   S.wallMs = Math.max(S.wallMs, time)
   const { list, dropped, untimed, isListed } = nextSessions(got.value, seenGot.ok ? seenGot.value : undefined, me, time)
   // A session the list forgets is queued in `sessions-dropping` first: once the list no longer names it, no later note finds it dropped, so its keys would never be cleared. A queue that is not read or not stored throws before the list is written, and the next note starts from the same list.
-  const droppedTimed = dropped.filter(one => !untimed.includes(one))
+  // A session that left the list in a write race was never dropped: its keys would stay for good. It goes
+  // through the same two steps as a dropped one, so a live session whose note was lost notes itself again first.
+  const listedIds = new Set(list.map(entry => entry[0]))
+  const keysGot = await tryKeys($)
+  const orphans = keysGot.ok ? [...storedSessionIds(keysGot.keys)].filter(id => id !== me && !listedIds.has(id) && !dropped.includes(id)) : []
+  const droppedTimed = [...dropped.filter(one => !untimed.includes(one)), ...orphans]
   if (droppedTimed.length > 0) {
     const queued = await tryGet($, 'sessions-dropping')
     if (!queued.ok) {
@@ -102,9 +107,14 @@ async function noteSession($: EngineInterface, time: number): Promise<void> {
     await storeSet($, 'sessions-dropping', [...step.pending]).catch(() => undefined)
   }
   const clear = [...untimed.filter(one => !live.has(one)), ...(step?.confirmed ?? [])]
+  // Keys are removed, not overwritten with null, so a cleared session leaves nothing in the store.
+  const stored = keysGot.ok ? new Set(keysGot.keys) : undefined
   for (const id of clear) {
-    for (const prefix of SESSION_PREFIXES) {
-      await storeSet($, `${prefix}:${id}`, null).catch(() => undefined)
+    for (const prefix of CLEARED_PREFIXES) {
+      const key = `${prefix}:${id}`
+      if (stored === undefined || stored.has(key)) {
+        await storeDelete($, key).catch(() => undefined)
+      }
     }
   }
 }

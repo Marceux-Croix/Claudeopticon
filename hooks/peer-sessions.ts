@@ -11,8 +11,14 @@ import { elapsedSince } from './clock-elapsed'
 import { fileId, itemKey, keptKey, storedKey } from './item-keys'
 import { linkAgents } from './links'
 
-/** A session refreshes its record at most this often while it runs, and at once when its holdings change. */
-export const PRESENCE_EVERY_MS = 5000
+/**
+ * A session refreshes its record this often while nothing in it changes, and at once when its holdings or name change: a
+ * heartbeat well inside PEER_DIM_MS. Each write rewrites the whole shared store file, so a 5 s heartbeat from each session
+ * was about half of all store writes.
+ */
+export const PRESENCE_EVERY_MS = 30_000
+/** How soon a presence write that failed is tried again. */
+export const PRESENCE_RETRY_MS = 5000
 /** A session reads its peers' records this often. */
 export const PEERS_EVERY_MS = 5000
 /** A record not refreshed for this long is shown dimmed, with its inactive time in the tip: the session is probably idle or gone. Its claims still count. */

@@ -6,6 +6,7 @@ import { clock } from './card-format'
 import { stepUsage, turnKey as turnKeyOf, turnTokens } from './token-usage'
 import type { StepUsage } from './token-usage'
 import { refreshAgents, wake } from './agent-refresh'
+import { flushSaves } from './kept-store'
 import { setRows } from './agent-rows'
 import { redraw } from './pane-redraw'
 import { SAID_CHARS, noteDeferred } from './queued-notes'
@@ -129,6 +130,8 @@ export async function onTurnComplete($: EngineInterface, e: TurnCompleteInput, n
     S.orchestrator = { ...S.orchestrator, isActive: false }
     redraw($)
   }
+  // A turn's end stores what changed at once: the saves between turns wait up to SAVE_EVERY_MS. Not awaited while the store is stalled.
+  await unlessStoreWaits(flushSaves($))
 
   return next(e)
 }

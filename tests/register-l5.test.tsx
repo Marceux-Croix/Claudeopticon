@@ -196,37 +196,40 @@ test('a step whose consumer stops reading after the stop chunk is counted once, 
 
     return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: { ...ZERO, input_tokens: 9000 } } as never
   })
-  const counted = () => (store.get('tokens:sess-1') as { tokens: number } | undefined)?.tokens ?? 0
+  // The token total is saved in batches (T00DK): each read first ends a turn that has no usage, which flushes the save.
+  let flushes = 0
+  const counted = async () => {
+    await settle(undefined, 20)
+    flushes += 1
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: `flush-${flushes}` } as never).catch(() => undefined)
+
+    return (store.get('tokens:sess-1') as { tokens: number } | undefined)?.tokens ?? 0
+  }
   const step = (index: number) => $.turn.step({ turnId: 't', index, model: 'm', messageCount: 1 } as never)
   await open($)
   // A first full step, so the kept count is loaded: 9000.
   for await (const _chunk of step(0)) {
     // Drained.
   }
-  await settle(() => counted() === 9000, 100)
-  expect(counted()).toBe(9000)
+  expect(await counted()).toBe(9000)
   // State 1, the reported defect: the consumer returns at the yield after the stop chunk (an interrupt). The old code added 0.
   chunks = [{ kind: 'stop', stopReason: 'end_turn', usage: { ...ZERO, input_tokens: 4000 } }, { kind: 'text', index: 0, text: 'more' }]
   for await (const _chunk of step(1)) {
     break
   }
-  await settle(() => counted() === 13_000, 100)
-  expect(counted()).toBe(13_000)
+  expect(await counted()).toBe(13_000)
   // State 2, the limit: the consumer returns before any stop chunk; nothing is known used, so nothing is added and nothing throws.
   chunks = [{ kind: 'text', index: 0, text: 'first' }, { kind: 'stop', stopReason: 'end_turn', usage: { ...ZERO, input_tokens: 4000 } }]
   for await (const _chunk of step(2)) {
     break
   }
-  await settle(undefined, 20)
-  expect(counted()).toBe(13_000)
+  expect(await counted()).toBe(13_000)
   // State 3, the population already counted: a drained step counts its result once, never also in the finally.
   chunks = [{ kind: 'stop', stopReason: 'end_turn', usage: { ...ZERO, input_tokens: 4000 } }]
   for await (const _chunk of step(3)) {
     // Drained.
   }
-  await settle(() => counted() === 22_000, 100)
-  await settle(undefined, 20)
-  expect(counted()).toBe(22_000)
+  expect(await counted()).toBe(22_000)
 })
 
 // ---------------------------------------------------------------- the Stop toast

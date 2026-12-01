@@ -17,7 +17,9 @@ test('the rules tell Claude to report a title when it works on tickets itself', 
 test('the rules tell Claude to close finished work in the same turn', () => {
   expect(RULES).toContain('check it off (`- [x]`) in the same turn, before your final reply')
   expect(RULES).toContain('Never leave finished work open or in progress')
-  expect(RULES).toContain('When an agent you started for an item finishes, check its result and close the item if the work is done')
+  expect(RULES).toContain('When an agent you started for an item finishes, check its result, close the item if the work is done')
+  // and stop the agent, unless it gets follow-up work.
+  expect(RULES).toContain('stop the agent with TaskStop unless you will send it follow-up work')
 })
 
 /** Property: the rules say what the archive step does: only a done ticket whose subtasks are all done moves. */

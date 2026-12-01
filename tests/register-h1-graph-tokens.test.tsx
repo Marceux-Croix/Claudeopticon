@@ -153,7 +153,12 @@ function h1Engine($: Parameters<Extract<Parameters<typeof test>[1], (...args: ne
 
     return undefined
   }
-  const total = () => (store.get(`tokens:${H1_SID}`) as { tokens: number } | undefined)?.tokens ?? 0
+  // The token total is saved in batches (T00DK): a turn's end flushes it, so each read ends a turn that has no usage.
+  const total = async () => {
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'flush' } as never).catch(() => undefined)
+
+    return (store.get(`tokens:${H1_SID}`) as { tokens: number } | undefined)?.tokens ?? 0
+  }
 
   return { clock, step, total }
 }
@@ -163,10 +168,10 @@ test('a step result of all zeros does not hide its stop chunk, and a stream that
   const { step, total } = h1Engine($, on, store)
   await $.session.start({ cwd: '/repo' } as never).catch(() => undefined)
   const added = async (plan: Parameters<typeof step>[0], agentId?: string) => {
-    const before = total()
+    const before = await total()
     const error = await step(plan, agentId)
 
-    return { n: total() - before, error }
+    return { n: (await total()) - before, error }
   }
   // The defect states: a zero result over a stop chunk (main loop and agent), and a break after the stop chunk.
   expect((await added({ stop: h1Used(5000), result: h1Used(0) })).n).toBe(5000)

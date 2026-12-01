@@ -60,6 +60,13 @@ const heroOf = async ($: Dollar) => {
   return { ui, hero: svgs[0]?.props?.source ?? '', alts: svgs.map(one => one.props?.alt ?? '') }
 }
 
+/** Ends a turn that has no usage and no steps: the batched store saves run at once (T00DK), and no count changes. */
+let flushes = 0
+const flush = async ($: Dollar) => {
+  flushes += 1
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: `flush-${flushes}` } as never).catch(() => undefined)
+}
+
 // ---------------------------------------------------------------- 
 
 // Three states where the trace was empty after a load although the mod held a count: no series key at
@@ -82,7 +89,8 @@ for (const [name, series, minutesAgo, isMarked] of [
     // The end label of the token trace holds the count since the compaction, before any model request.
     expect(hero).toContain('>735.9k</tspan>')
     expect(hero.includes('>Compacted<')).toBe(isMarked)
-    await clock.advance(6_000)
+    // The series is saved in batches (T00DK): a turn's end flushes it.
+    await flush($)
     const kept = store.get('series:sess-1') as Series
     expect(kept.tokens[kept.tokens.length - 1]?.[1]).toBe(735_928)
     expect(kept.compacts.includes(compactAt)).toBe(isMarked)
@@ -135,11 +143,16 @@ test('every usage is counted once, at its model request: a log of each source ag
   const { store, step } = setup(on, {}, '- [ ] #T1 Ship the parser', [{ id: 'a1', description: 'Helper' }])
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   const log: { source: string; tokens: number; counted: number }[] = []
-  const total = () => (store.get('tokens:sess-1') as { tokens: number } | undefined)?.tokens ?? 0
+  // The token total is saved in batches (T00DK): each read first makes a save due.
+  const total = async () => {
+    await flush($)
+
+    return (store.get('tokens:sess-1') as { tokens: number } | undefined)?.tokens ?? 0
+  }
   const run = async (source: string, tokens: number, act: () => Promise<unknown>) => {
-    const before = total()
+    const before = await total()
     await act()
-    log.push({ source, tokens, counted: total() - before })
+    log.push({ source, tokens, counted: (await total()) - before })
   }
   await run('main step, result usage', 1000, () => step($, { result: used(1000) }))
   await run('main step, stop chunk only', 2000, () => step($, { stop: used(2000) }))
@@ -153,7 +166,7 @@ test('every usage is counted once, at its model request: a log of each source ag
   for (const one of log) {
     expect(one.counted).toBe(one.tokens)
   }
-  expect(total()).toBe(31_000)
+  expect(await total()).toBe(31_000)
 })
 
 // ---------------------------------------------------------------- (narrowed)
@@ -193,7 +206,12 @@ for (const bad of ['\x01', '\x07', '\x0B', '\x1B', '\x7F', '\x85', '\x9B']) {
 test('a turn that began before the load adds its uncounted steps at its end; a turn seen from its first step adds nothing there', async ($, on) => {
   const { store, step } = setup(on, {}, '- [ ] #T1 Ship the parser', [{ id: 'a1', description: 'Helper' }])
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
-  const total = () => (store.get('tokens:sess-1') as { tokens: number } | undefined)?.tokens ?? 0
+  // The token total is saved in batches (T00DK): each read first makes a save due.
+  const total = async () => {
+    await flush($)
+
+    return (store.get('tokens:sess-1') as { tokens: number } | undefined)?.tokens ?? 0
+  }
   const lateStep = async (turnId: string, index: number, agentId?: string) => {
     for await (const _chunk of $.turn.step({ turnId, index, model: 'm', messageCount: 1, ...(agentId === undefined ? {} : { agentId }) } as never)) {
       // No chunks.
@@ -201,21 +219,21 @@ test('a turn that began before the load adds its uncounted steps at its end; a t
   }
   // The setup's model reports no usage unless planned: plan 1000 a step through one planned step first.
   await step($, { result: used(1000) }, 'a1')
-  expect(total()).toBe(1000)
+  expect(await total()).toBe(1000)
   // Turn L of a1 is first seen at its step 3: steps 0 to 2 ran before the load. One step of 1000 is counted now.
   await lateStep('L', 3, 'a1')
-  expect(total()).toBe(2000)
+  expect(await total()).toBe(2000)
   // Its end reports 4000 for the whole turn: the 3000 never counted go in, once.
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'L', agentId: 'a1', usage: used(4000) } as never).catch(() => undefined)
-  expect(total()).toBe(5000)
+  expect(await total()).toBe(5000)
   // The same for the main loop, and a second end of the same turn adds nothing.
   await lateStep('M', 1)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'M', usage: used(2000) } as never).catch(() => undefined)
-  expect(total()).toBe(7000)
+  expect(await total()).toBe(7000)
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'M', usage: used(2000) } as never).catch(() => undefined)
-  expect(total()).toBe(7000)
+  expect(await total()).toBe(7000)
   // A turn seen from its first step ('t', index 0) adds nothing at its end.
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't', agentId: 'a1', usage: used(9000) } as never).catch(() => undefined)
-  expect(total()).toBe(7000)
+  expect(await total()).toBe(7000)
 })
 }

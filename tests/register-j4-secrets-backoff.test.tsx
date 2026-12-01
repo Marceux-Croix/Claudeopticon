@@ -3,6 +3,8 @@
 
 import { expect, mock, test } from 'claude-code/testing'
 
+import { SAVE_EVERY_MS } from '../hooks/save-cadence'
+
 declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
 
 // Secrets in a step, claim or name (124, 134), the
@@ -233,7 +235,7 @@ test('a no-pick match stores autoClaims [], so the stored row marks the agent ma
   const count = matchModel(on, () => '{"items": []}')
   await open($)
   await $.agent.spawn({ prompt: 'Write docs', description: 'Docs', subagentType: 'engineer' } as never)
-  await clock.advance(6000)
+  await clock.advance(SAVE_EVERY_MS)
   expect(count()).toBe(1)
   expect((store.get('agents:sess-1') as { autoClaims?: string[] }[])[0]!.autoClaims).toEqual([])
 })

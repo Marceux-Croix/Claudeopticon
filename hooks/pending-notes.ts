@@ -4,7 +4,8 @@ import type { AgentRow } from '../types'
 import { isEnded } from './agent-ends'
 import { agentLabel } from './agent-identity'
 import type { PendingNotes } from './claude-notes'
-import { claimNotes, deferredNote, endedNote, movesNote, numberedNote, removedNote, renameNote, stoppedNote, withoutTold } from './claude-notes'
+import { claimNotes, deferredNote, endedNote, movesNote, numberedNote, removedNote, renameNote, stoppedNote, unstoppedNote, withoutTold } from './claude-notes'
+import { clockText } from './peer-sessions'
 import { linkOne } from './links'
 import { S, nudgedAgents } from './state'
 
@@ -85,4 +86,18 @@ export function noteEnds(before: readonly AgentRow[], after: readonly AgentRow[]
       pendingEnded = [...pendingEnded, note]
     }
   })
+}
+
+/**
+ * Queues one note for each agent in `due`: finished, listed as completed and still open. `rows` give its pane
+ * label and the time it finished.
+ */
+export function noteUnstopped(rows: readonly AgentRow[], due: readonly string[], time: number): void {
+  for (const id of due) {
+    const index = rows.findIndex(row => row.id === id)
+    const row = rows[index]
+    if (row !== undefined) {
+      pendingEnded = [...pendingEnded, unstoppedNote(agentLabel(index), id, clockText(row.endedAt ?? row.idleSince ?? time))]
+    }
+  }
 }

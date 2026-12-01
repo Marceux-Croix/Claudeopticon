@@ -7,7 +7,7 @@ import type { Failing } from './backoff'
 import { clock, tokens } from './card-format'
 import { elapsedSince } from './clock-elapsed'
 import { storedKey } from './item-keys'
-import { MAX_BASE, readKeptAgents, readKeptBase, readKeptCut, readKeptTickets, SESSION_RETRY_MS, SESSION_TOUCH_MS, storedBrief } from './kept-records'
+import { MAX_BASE, readKeptAgents, readKeptBase, readKeptCut, readKeptTickets, SESSION_RETRY_MS, SESSION_TOUCH_MS, storedRow } from './kept-records'
 import { readTitle } from './progress-report'
 import { plannedKey, readPlanned } from './peer-sessions'
 import { hideTitle } from './secrets'
@@ -16,6 +16,7 @@ import { cutKey, setRows } from './agent-rows'
 import { nowSync } from './pane-clock'
 import { SAVE_FAILS_TOAST } from './pane-constants'
 import { seedTrace, seriesKey } from './series-trace'
+import { isSaveDue, settledWrites, trackWrite } from './save-cadence'
 import { pruneSessions } from './session-roster'
 import { S, cutRowIds, loadedGroups, matchedAgents, orchTickets, saved } from './state'
 import { storeSet, tryGet } from './store-access'
@@ -192,8 +193,7 @@ function saveKey($: EngineInterface, name: string, prefix: string, stamp: unknow
     return
   }
   writing.set(name, stamp)
-  void $.session.id()
-    .then(id => storeSet($, `${prefix}:${id}`, value))
+  void trackWrite($.session.id().then(id => storeSet($, `${prefix}:${id}`, value)))
     .then(
       () => {
         saved.set(name, stamp)
@@ -228,7 +228,7 @@ function saveKey($: EngineInterface, name: string, prefix: string, stamp: unknow
  * a group that did not read is never written over. Every SESSION_TOUCH_MS it notes the session in
  * the session list again.
  */
-export function saveAgents($: EngineInterface): void {
+export function saveAgents($: EngineInterface, isFlush = false): void {
   const time = nowSync()
   // A load with no session start (a hot reload) counts the interval from its first save.
   // A note that failed is not a note: it is tried again SESSION_RETRY_MS after it.
@@ -253,6 +253,14 @@ export function saveAgents($: EngineInterface): void {
         S.isTouching = false
       })
   }
+  // Each write rewrites the whole shared store file. The keys that change all the time (the token total and series with
+  // each model request, the rows with each refresh of a working agent) are saved at most every SAVE_EVERY_MS, or at once
+  // on a flush; the others change rarely and are saved when they change.
+  const isBusyDue = isSaveDue(time, isFlush)
+  // The token total, once its stored count was read: a count stored before that read would replace it (token-burn).
+  if (isBusyDue && S.isBurnLoaded && S.usage !== undefined) {
+    saveKey($, 'usage', 'tokens', JSON.stringify(S.usage), S.usage)
+  }
   // Small values compare by text; the archive by identity (it is replaced, never edited); the rows by version.
   if (loadedGroups.has('tickets')) {
     const tickets = JSON.stringify([...orchTickets])
@@ -262,7 +270,7 @@ export function saveAgents($: EngineInterface): void {
   if (loadedGroups.has('title')) {
     saveKey($, 'title', 'orchestrator-title', S.orchTitle, S.orchTitle ?? '')
   }
-  if (loadedGroups.has('series')) {
+  if (isBusyDue && loadedGroups.has('series')) {
     saveKey($, 'series', 'series', JSON.stringify(S.series), S.series)
   }
   if (!loadedGroups.has('rows')) {
@@ -270,18 +278,20 @@ export function saveAgents($: EngineInterface): void {
   }
   saveKey($, 'base', 'agents-base', S.agentBase, S.agentBase)
   saveKey($, 'cut', 'agents-cut', S.cutRowVersion, [...cutRowIds])
-  if (!(saved.has('agents') && saved.get('agents') === S.rowsVersion) && !(writing.has('agents') && writing.get('agents') === S.rowsVersion)) {
-    // Every stored brief goes through storedBrief: its secrets hidden and its length capped.
+  if (isBusyDue && !(saved.has('agents') && saved.get('agents') === S.rowsVersion) && !(writing.has('agents') && writing.get('agents') === S.rowsVersion)) {
+    // Every stored brief goes through storedBrief: its secrets hidden and its length capped; an ended row is stored slim.
     saveKey(
       $,
       'agents',
       'agents',
       S.rowsVersion,
-      S.agentRows.map(row => {
-        const brief = storedBrief(row.brief)
-
-        return brief === row.brief ? row : { ...row, brief }
-      }),
+      S.agentRows.map(storedRow),
     )
   }
+}
+
+/** Runs every save now, whatever the time since the last, and waits for the writes: a turn's end, the session's end. */
+export async function flushSaves($: EngineInterface): Promise<void> {
+  saveAgents($, true)
+  await settledWrites()
 }

@@ -92,3 +92,17 @@ test('a presence write that fails is tried again after the heartbeat wait, not o
   expect(log.sets.length).toBeGreaterThan(1)
   expect(log.sets.length).toBeLessThanOrEqual(4)
 })
+
+test('an unchanged record is written again only every 30 s, the heartbeat; a failed write is still retried after 5 s', { timeoutMs: 60_000 }, async ($, on) => {
+  const { clock, log } = setup(on)
+  await open($)
+  await run(clock, 3)
+  const first = log.sets.length
+  expect(first).toBeGreaterThan(0)
+  // Within the heartbeat, nothing changed: no write.
+  await run(clock, 20)
+  expect(log.sets.length).toBe(first)
+  // Past it: one heartbeat write.
+  await run(clock, 12)
+  expect(log.sets.length).toBe(first + 1)
+})

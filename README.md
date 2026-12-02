@@ -26,6 +26,7 @@ At its core is a ticket system that lives in your repo. Each line in `.claude_to
 - [Agents and progress](#agents-and-progress)
 - [Options](#options)
 - [Cost and privacy](#cost-and-privacy)
+- [Reliability](#reliability)
 - [Limits](#limits)
 - [Development](#development)
 - [License](#license)
@@ -304,6 +305,19 @@ The store keeps the last 20 sessions. A session older than that is cleared only 
 ### What the mod hides
 
 A text that looks like it holds a secret shows as "(hidden)" and is stored that way. This covers a Bash command and any other tool detail on the Orchestrator card, an agent's current command, an agent's description, the brief the mod keeps of an agent's prompt, the title Claude gives its work, and rows loaded from an older store. The rule is in `hooks/secrets.ts`. It hides a long option with a secret word in its name (`--password`, `--api-key`), the short options of listed tools (`mysql -p`), an assignment to a name with a secret word (`TOKEN=abc`, `"password": "x"`), and the same forms in PowerShell. It also hides names with a hyphen or space (`api-key`, `api key`), glued or camelCase long options (`--dbpassword`, `--accessToken`), `redis-cli` `AUTH` and `config set requirepass|masterauth`, `--proxy-user user:password`, `--cert file.pem:password`, the query values `X-Amz-Signature`, `X-Amz-Security-Token` and `X-Goog-Signature`, the `x-functions-key` header, and token shapes (`dckr_pat_`, `ya29.`, `1//0`, Mailgun `key-`, Twilio `SK` plus 32 hex digits). A line that is hidden keeps the ticket IDs it names: at most 16 distinct IDs, each once. An ID that is the line's only secret value is not kept. A known false positive: `--maxtoken 5` is hidden. The rule works on the text form of the line and can miss a secret that has no such form.
+
+## Reliability
+
+The mod is built to fail safe: when something goes wrong, it leaves your files as they were and tells you, rather than guess. Version 1.1.15 tightened this across the mod:
+
+- **Your todo files.** A file the mod cannot read cleanly (a failed read, a file that is not valid UTF-8) is never written. Every write checks that the file did not change since it was read. A full archive file is named in a toast, not written past its limit.
+- **Ticket IDs.** Two sessions in one repo never give out the same ID: each claims its own block of IDs, and a claim another session holds is respected until it is truly stale.
+- **Shared data.** Each session keeps its own data in a file of its own, written whole, so a crash never leaves half a file and no session overwrites another's. Data that every session shares is never removed when one session's data is cleaned up.
+- **Slow or stuck calls.** A file, store or command call that hangs gives up after a time limit of seconds, so the pane, your prompts and the end of each turn are never held for long. A failed save is tried again and told once, not dropped.
+- **The pane.** A very long ticket or list can no longer leave the pane blank, and an agent list that answers late never overwrites newer rows.
+- **What Claude is told.** Text from your todo files reaches Claude as quoted data, never as instructions, and secrets in agent commands stay hidden.
+
+The [CHANGELOG](CHANGELOG.md) lists each change.
 
 ## Limits
 

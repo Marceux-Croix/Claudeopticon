@@ -157,7 +157,7 @@ function isSame(markdown: string, key: string, hit: { item: { text: string; stat
 }
 
 /**
- * True when the line `key` names in the file still has the text and box the board drew (,
+ * True when the line `key` names in the file still has the text and box the board drew (
  * ), and, when the board knew it, the same place: the heading above it and its rank under it.
  * The place number of identical lines moves when a line is added or removed above them, so a press
  * from a board that is out of date could name the neighbor line, also one in another section: this

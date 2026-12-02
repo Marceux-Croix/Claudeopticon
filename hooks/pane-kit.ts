@@ -16,5 +16,5 @@ export type PaneKit = {
 /** The kit of the desktop pane, which has an `Svg`. */
 export type DesktopKit = PaneKit & { Svg: NonNullable<PaneKit['Svg']> }
 
-/** Draws one card image: its alt is cleaned, and no height is given (, see desktop-pane.tsx). */
+/** Draws one card image: its alt is cleaned, and no height is given (see desktop-pane.tsx). */
 export type CardFn = (key: string, drawn: { source: string; width: number; height: number; alt: string; isInteractive?: true }) => JSX.Element

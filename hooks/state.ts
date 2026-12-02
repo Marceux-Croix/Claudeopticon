@@ -171,7 +171,7 @@ export type State = {
   query: string
   /** The tallest the agent area was drawn this session, held so the board below it stays put. */
   agentRoom: AgentRoom
-  /** Whether the pane holds that room at all: off by default, the reader turns it on (). */
+  /** Whether the pane holds that room at all: off by default, the reader turns it on. */
   isRoomHeld: boolean
   /** The mod's version from its plugin.json, read at each load, for the hero card's corner. */
   pluginVersion: string | undefined

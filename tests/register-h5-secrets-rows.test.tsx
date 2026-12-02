@@ -282,7 +282,7 @@ for (const [name, spawned, listed, stored] of [
 const ORCH_TODO = '- [~] #T0026 Ship the parser\n- [ ] #T2 Review the copy'
 const PROGRESS = 'mcp__claudeopticon__report_progress'
 
-/** A pane over one todo file, a working store, and the prompt contexts; the main conversation claims through report_progress. */
+/** A pane over one todo file, a working store, and the prompt contexts; the main conversation claims #T0026 through report_progress. */
 function orchOwner(on: On, store = new Map<string, unknown>()) {
   const clock = mock.clock(on)
   on('store.get', (_$, e) => ({ value: store.get(e.key) }) as never)
@@ -359,7 +359,7 @@ for (const [name, rules] of [
   ['with the rules off', false],
 ] as const) {
   // The 31 minutes on the mock clock run every scan the session would make: past 5 s on a busy machine.
-  test(`the orchestrator owns in progress, ${name}`, { options: { rules }, timeoutMs: 60_000 } as never, async ($, on) => {
+  test(`the orchestrator owns #T0026 in progress, ${name}`, { options: { rules }, timeoutMs: 60_000 } as never, async ($, on) => {
     const { clock, contexts, store } = orchOwner(on)
     await open($)
     await $.tool.call({ tool: PROGRESS, done: 0, total: 1, items: ['#T0026'] } as never)

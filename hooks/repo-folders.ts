@@ -103,7 +103,7 @@ export function isGlobalTodo(realPath: string): boolean {
 }
 
 /**
- * The main checkout named by a linked worktree's git dir, by git's own rule (; `gitFileWhere`
+ * The main checkout named by a linked worktree's git dir, by git's own rule (`gitFileWhere`
  * follows it too): a git dir with a `commondir` file is a linked worktree's, and its common dir is that
  * file's path read against the git dir. A git dir with none is the common dir itself: no linked
  * worktree, so no other main checkout. The text `/worktrees/` in a path tells nothing: a separate git

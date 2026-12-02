@@ -222,7 +222,7 @@ export function isOldSessionList(stored: unknown): boolean {
  * race between two keys, and no failed second write, leaves a session with no time. A session falls
  * off when it is older than the last KEPT_SESSIONS and has not noted itself in the last
  * SESSION_LIVE_MS, so a session that runs for days is never pruned while it runs: its save notes it
- * every SESSION_TOUCH_MS, timed with `elapsedSince`, so a clock set back does not stop the notes (,
+ * every SESSION_TOUCH_MS, timed with `elapsedSince`, so a clock set back does not stop the notes (
  * ). A session that runs while its process is stopped (no saves) can still fall off. The older form
  * (plain IDs, their times in `seenStored`) is read for migration: a plain ID with no time falls off
  * only when it is past the last KEPT_SESSIONS; inside them it takes `time`, so it stays for

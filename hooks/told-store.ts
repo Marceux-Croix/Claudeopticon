@@ -27,7 +27,7 @@ function readRefs(stored: unknown): Record<string, string> {
 /**
  * Brings the waiting renumbering, numbering and removal notes that an earlier load of this session
  * stored into memory, before the next prompt or tool result tells them: a reload between the change
- * and the prompt must not lose "#T7 is now". The archive reference fixes a press could not
+ * and the prompt must not lose "#T7 is now #T0009". The archive reference fixes a press could not
  * finish come back too, so the button stays until they are done. A store that does not read is tried
  * again next time. Overlapping calls share one read: a second merge, after a line was told and taken
  * out, would bring that line back.

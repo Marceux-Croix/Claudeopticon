@@ -74,7 +74,7 @@ test('the top card has the token total and agents finished in one line, a legend
   expect(heroSvg(view).source).toContain('> agents finished</tspan>')
   setWidth(384)
   expect(svg).toContain('>Live agents<')
-  // and the token trace counts everything, and a third trace counts tokens per minute.
+  // The token trace counts everything, and a third trace counts tokens per minute.
   expect(svg).toContain('>All tokens since compact<')
   expect(svg).toContain('>Tokens per minute<')
   expect(svg).not.toContain('(left axis)')
@@ -128,7 +128,7 @@ test('the plot starts the line at the left edge from the point before the window
   const series = { agents: [[HERO_NOW - 50 * MIN, 1], [HERO_NOW - 40 * MIN, 3], [HERO_NOW - 10 * MIN, 2]] as Point[], tokens: [], compacts: [] }
   const svg = heroSvg(graphView(series)).source
   // The point 40 minutes ago (value 3) is the last one before the window: the path starts at the left edge, x0, at 3 of 4
-  // (the key takes two rows of its own at 384 px, so the plot top is 88 with KEY_SPACE, 250 - 0.75 * 162 = 128.5).
+  // (the key takes two rows of its own at 384 px, so the plot top is 88 with KEY_SPACE: 250 - 0.75 * 162 = 128.5).
   const { x0 } = plotEdges(svg)
   expect(svg).toContain(`<path d="M ${x0} 128.5 H `)
   expect(svg).not.toContain('>No activity yet<')
@@ -213,7 +213,7 @@ test('the axis labels: 4 grid intervals, whole numbers on the left, M and k on t
   const series = { agents: [[HERO_NOW - 5 * MIN, 5]] as Point[], tokens: [[HERO_NOW - 5 * MIN, 44_810_000]] as Point[], compacts: [] }
   const svg = heroSvg(graphView(series, { tokens: 44_810_000 })).source
   // Left top is 6, labeled 0, 3 and 6 only (1.5 and 4.5 are not whole). Right top is 60M: 0, 15M, 30M, 45M, 60M (zero reads 0, not 0M).
-  // the agent labels are in the agent color (class fa).: the rate axis has its own scale; with one point there is no rate, so it sits at its smallest step.
+  // The agent labels are in the agent color (class fa). The rate axis has its own scale; with one point there is no rate, so it sits at its smallest step.
   const axis = axisLabels(svg)
   expect(axis.fa.map(label => label.text)).toEqual(['0', '3', '6'])
   expect(axis.ft.map(label => label.text)).toEqual(['0', '15M', '30M', '45M', '60M'])
@@ -372,14 +372,14 @@ test('the top card counts the agents that ended; an agent idle less than IDLE_CL
   }
 })
 
-// ----------------------------------------------------------------, ,, 
+// ----------------------------------------------------------------, 
 
 /** Every end label: its baseline and its words (value and tail). */
 function endLabels(source: string): { x: number; y: number; text: string }[] {
   return [...source.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="end" font-size="12"[^>]*><tspan[^>]*>([^<]+)<\/tspan>(?:<tspan[^>]*>([^<]+)<\/tspan>)?<\/text>/g)].map(match => ({ x: Number(match[1]), y: Number(match[2]), text: `${match[3]}${match[4] ?? ''}` }))
 }
 
-test(' a third trace, tokens per minute, in blue with its own axis at 1/10 of the token axis, with its key entry, end dot and end label', () => {
+test('a third trace, tokens per minute, in blue with its own axis at 1/10 of the token axis, with its key entry, end dot and end label', () => {
   setWidth(720)
   const series: Series = { agents: [[NOW - 20 * MIN, 1]], tokens: [[NOW - 20 * MIN, 0], [NOW - 3 * MIN, 900_000], [NOW - 45_000, 1_200_000]], compacts: [] }
   const svg = heroSvg(graphView(series, { tokens: 1_200_000 }, NOW)).source
@@ -441,7 +441,7 @@ test('the end labels have a halo in the stage color, and sit off the traces in t
     const line = /<polyline points="([^"]+)" fill="none" stroke="#A3E635"/.exec(svg)![1]!.split(' ').map(pair => pair.split(',').map(Number))
     const [a, b] = [line[line.length - 2]!, line[line.length - 1]!]
     const live = labels[0]!
-    // The label's own right edge: it may sit a column left of the dots (, wider candidates).
+    // The label's own right edge: it may sit a column left of the dots (wider candidates).
     const xEnd = live.x
     // The label's width from its glyphs (card-end-labels; it was an estimate of 38 px, 9 px wider than the ink).
     const xStart = xEnd - endLabelWidth('2', ' live')
@@ -491,9 +491,9 @@ test('the totals line says total session tokens, and drops words to fit at narro
   expect(heroText(heroView(opts))).toContain('659.63M total session tokens.')
 })
 
-// ---------------------------------------------------------------- and
+// ----------------------------------------------------------------
 
-test(' the zero axis label reads 0 on every token axis and on the rate axis, as in the sample', () => {
+test('the zero axis label reads 0 on every token axis and on the rate axis, as in the sample', () => {
   for (const top of [150_000, 4_500_000, 60_000_000, 9_000_000_000]) {
     const svg = heroSvg({ ...graphView({ agents: [[NOW - 5 * MIN, 1]], tokens: [[NOW - 5 * MIN, top / 2]], compacts: [] }, { tokens: top / 2 }, NOW), axes: { agents: { max: 4 }, tokens: { max: top }, rate: { max: top } } }).source
     const axis = axisLabels(svg)
@@ -507,8 +507,8 @@ test(' the zero axis label reads 0 on every token axis and on the rate axis, as 
   }
 })
 
-test(' the right axis title sits TITLE_IN px in from x1 + 63 (more with wide labels), the left one mirrors it, both clear of the labels at every width', () => {
-  // The sample: 900 px wide, x1 = 790, the title was at 853 (x1 + 63); moves it 10 px in.
+test('the right axis title sits TITLE_IN px in from x1 + 63 (more with wide labels), the left one mirrors it, both clear of the labels at every width', () => {
+  // The sample: 900 px wide, x1 = 790, the title was at 853 (x1 + 63); it now sits 10 px further in.
   for (const top of [150_000, 4_500_000, 60_000_000]) {
     for (const width of [300, 384, 520, 699, 700, 720, 900, 960]) {
       setWidth(width)

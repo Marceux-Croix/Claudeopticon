@@ -9,7 +9,7 @@ import type { Card } from './card-types'
 /**
  * A background's size, its gap to the next and the row's offsets from the card's right and bottom edges, in the card image's
  * px. The desktop scales a card down to the pane (CELL_PX overestimates a cell, about 10%), so these are about 10% above the
- * size on screen: 26 by 22 there, just larger than the widest button's highlight, 10 px apart ().
+ * size on screen: 26 by 22 there, just larger than the widest button's highlight, 10 px apart.
  */
 const CHIP_W = 29
 const CHIP_H = 24

@@ -67,7 +67,7 @@ export function openedLine(line: string, kind: TodoKind): string {
 }
 
 /**
- * The line with `id` put at the start of its item text (``); `line` may end in a carriage return.
+ * The line with `id` put at the start of its item text (`#T002B `); `line` may end in a carriage return.
  * A Markdown line gets it right after the box and its spaces, as it always did; an HTML item right after
  * the input tag and its spaces. Any other line stays as it is.
  */

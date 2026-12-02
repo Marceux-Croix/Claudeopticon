@@ -114,7 +114,7 @@ test('with neither todo nor agents both sections are empty, and the idle Orchest
   expect(await ui.find({ type: 'Text', text: /None in this session yet/ })).toBeDefined()
 })
 
-test(' Limit UI shift at the Orchestrator heading is off by default, holds the room when on, filled like a category tag, with its tip', async ($, on) => {
+test('Limit UI shift at the Orchestrator heading is off by default, holds the room when on, filled like a category tag, with its tip', async ($, on) => {
   mock.clock(on)
   on('fs.exists', () => ({ value: false }))
   on('agent.list', () => ({ value: [] }))
@@ -123,7 +123,7 @@ test(' Limit UI shift at the Orchestrator heading is off by default, holds the r
   expect(JSON.stringify(await ui.find({ key: 'room-tip' }))).toContain('Limit UI shift reserves interface space so new agent activity does not cause scroll jumps.')
   expect((await ui.find({ key: 'room-toggle' }))?.text).toBe('Limit UI shift')
   expect(JSON.stringify(await ui.find({ key: 'room-toggle' }))).toContain('"secondary"')
-  // Off, the pane draws as before no empty timeline, no blank slots.
+  // Off, the pane draws as it did before the option: no empty timeline, no blank slots.
   expect((await ui.findAll({ type: 'Svg' })).length).toBe(0)
   await ui.press({ key: 'room-toggle' })
   expect((await ui.find({ key: 'room-toggle' }))?.text).toBe('Limit UI shift')
@@ -523,7 +523,7 @@ test('the X button closes a ticket as done and notes on its line the date, that 
   expect(buttons).toContain('ticket-close-OPEN.md-#t1')
   expect(buttons).toContain('ticket-close-OPEN.md-#t2')
   expect(buttons).toContain('"plain":true')
-  //, each button sits centered on its own rounded background, drawn in the card's own image, so the buttons add
+  // each button sits centered on its own rounded background, drawn in the card's own image, so the buttons add
   // no image: a large board left the desktop pane blank when each background, hover background and tip was an image.
   const boxes = JSON.stringify(await ui.findAll({ type: 'Box' }))
   expect(boxes).toContain('ticket-bg-close-OPEN.md-#t1')
@@ -1046,7 +1046,7 @@ test('one board holds the tickets of every file together, under a header with a 
   expect(drawn).toContain('1 of 3')
   expect(drawn).toContain('0 of 2')
   expect(drawn).not.toContain('mods/x')
-  // Four tickets in the columns (Open 2, In progress 2). the done ticket, still in its live file, has no column.
+  // Four tickets in the columns (Open 2, In progress 2). The done ticket, still in its live file, has no column.
   for (const one of ['Alpha open', 'Alpha active', 'Beta open', 'Beta active']) {
     expect(drawn).toContain(one)
   }

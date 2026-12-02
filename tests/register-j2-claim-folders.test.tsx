@@ -329,7 +329,7 @@ test('a todo file that never read in this load is never skipped: its IDs are nev
     await $.prompt.submit({ text: 'go' } as never)
     lines.push(prompt.line())
   }
-  // The PE state: after 3 passes the offer named, ,.
+  // The PE state: after 3 passes the offer named #T0002, #T0003, #T0004.
   expect(lines).toEqual([undefined, undefined, undefined, undefined, undefined])
   const locked = toasts.filter(one => one.includes('LOCKED.md did not read'))
   expect(locked.length).toBe(1)
@@ -355,7 +355,7 @@ test('a store that cannot be read: numbering writes from its own claimed block o
   const prompt = promptOf(on)
   await open($)
   await settle(clock)
-  // The PF state wrote ``; the ID now comes from block 1, the one this session claimed.
+  // The PF state wrote `#T0002`; the ID now comes from block 1, the one this session claimed.
   const id = /#(T\w+) new one/.exec(files[T]!)?.[1]
   expect(id).toBe(blockIds([], 1, 1)[0])
   expect(claimMkdirs(fake.calls)).toEqual([`mkdir -- ${GIT_CLAIMS}/1`])

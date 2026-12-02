@@ -38,7 +38,7 @@ type Repo = { root: string; listed: string[] }
 
 /**
  * A fake disk and git whose session folder (`where.cwd`) the test can change, with the session's project
- * root (`where.root`), which follows `where.cwd` unless a test sets it apart (a shell `cd`,). The test engine hands a
+ * root (`where.root`), which follows `where.cwd` unless a test sets it apart (a shell `cd`). The test engine hands a
  * relative path over made absolute against its own folder; the fake reads such a path back as relative
  * and resolves it against the session folder of the moment. Git answers for the repo that holds the
  * session folder, and as outside a repo when none does.

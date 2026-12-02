@@ -33,7 +33,7 @@ export async function onToolCall($: EngineInterface, e: ToolCallInput, next: Nex
   }
   const path = (e as { file_path?: unknown }).file_path
   const fields = e as unknown as Record<string, unknown>
-  // What the main conversation's edit of a todo file starts (an Edit, a Write, or a Bash command that names the folder,).
+  // What the main conversation's edit of a todo file starts (an Edit, a Write, or a Bash command that names the folder).
   // Read from a scan made just now, not from a board up to 3 s old: a ticket a helper set
   // in progress since the last scan is in progress before this edit, so the edit does not claim it.
   const isOwnTodoEdit = touchesTodo(fields, e.tool, id === undefined)

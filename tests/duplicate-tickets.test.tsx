@@ -72,7 +72,7 @@ test('an example in an HTML comment is never the kept copy, and the live ticket 
  * Property: a copy that numbering gave its own ID in front of the repeated one is still a duplicate of
  * the line that leads with that ID, so Delete duplicate tickets removes it and points its ID at the kept one.
  */
-test('a numbered copy ( Fix) is a duplicate of Fix', () => {
+test('a numbered copy (#T0007 #T0005 Fix) is a duplicate of #T0005 Fix', () => {
   // The state, behind a valid first pair that folds the old way.
   const text = ['- [ ] #T1 Other', '- [ ] #T2 Other', '- [ ] #T0005 Fix the parser', '- [ ] #T0007 #T0005 Fix the parser', '- [ ] see #T0007'].join('\n')
   const out = removeDuplicateTickets(text)

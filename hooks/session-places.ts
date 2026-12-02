@@ -18,7 +18,7 @@ async function projectRoot($: EngineInterface): Promise<string | undefined> {
   return typeof root === 'string' && root !== '' ? realOf($, root) : undefined
 }
 
-/** What a move of the session is told by: its project root, else `.` as before. A shell `cd` never changes it (). */
+/** What a move of the session is told by: its project root, else `.` as before. A shell `cd` never changes it. */
 export async function sessionPlace($: EngineInterface): Promise<string | undefined> {
   return (await projectRoot($)) ?? realOf($, '.')
 }

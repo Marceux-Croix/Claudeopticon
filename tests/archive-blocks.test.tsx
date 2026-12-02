@@ -329,7 +329,7 @@ test('blocksLeft reads HTML items by key in a .html file', () => {
   expect(blocksLeft(HTML_PLAN, HTML_PLAN, blocks, 'html')).toEqual([])
 })
 
-// ---------------------------------------------------------------- 
+// ----------------------------------------------------------------
 // Property: in a .html file a done top-level HTML item leaves only with lines that are its own (indented past it, or
 // list tags of its nesting), and every line that may be a box it cannot read holds it back.
 

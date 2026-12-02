@@ -322,7 +322,7 @@ test('a session dropped while the queue of dropped sessions cannot be read still
 })
 
 /**
- * #T00DI: a session missing from the list (it left in a write race, so it was never dropped) still holds keys. The sweep
+ * a session missing from the list (it left in a write race, so it was never dropped) still holds keys. The sweep
  * finds it in the key listing and clears every key it holds, presence and told notes included, after the confirm window;
  * a live session that notes itself again in that window keeps its keys.
  */

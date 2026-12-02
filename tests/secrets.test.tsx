@@ -585,7 +585,7 @@ test('a flag word counts only when it is the whole value', () => {
 })
 
 test('both paths keep only an ID the mod gives a value: at most 6 characters after the T', () => {
-  // p116b.ts: the raw path drops `abc`; the normalized path now drops `#t0037abc` too.
+  // p116b.ts: the raw path drops `#T0037abc`; the normalized path now drops `#t0037abc` too.
   expect(hideSecretLines('PW=x #T0037abc')).toBe(HIDDEN)
   expect(hideNormalizedSecretLines('pw=x #t0037abc')).toBe(HIDDEN)
   // State 1: a valid ID first, then a long one.

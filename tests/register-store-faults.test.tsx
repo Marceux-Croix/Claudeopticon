@@ -532,7 +532,7 @@ test('the same IDs are offered again until a file uses one, then only the shortf
   for (const one of c) {
     expect(one).toContain('Next free ticket IDs: #T0002, #T0003, #T0004')
   }
-  // A file uses it leaves the offer, one new ID tops it up to three.
+  // A file uses #T0003: it leaves the offer, one new ID tops it up to three.
   files['/repo/.claude_todo/TODO.md'] += '\n- [ ] #T0003 mine'
   await clock.advance(60000)
   await $.prompt.submit({ text: 'again' } as never)

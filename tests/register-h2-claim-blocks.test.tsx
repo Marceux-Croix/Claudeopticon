@@ -310,7 +310,7 @@ test('a file that never reads is named, then skipped: the other files are number
   } })
   const prompt = promptOf(on)
   await open($)
-  // C read once (its is seen), then never again.
+  // C read once (its #T0009 is seen), then never again.
   isBroken = true
   for (let i = 0; i < 10; i += 1) {
     await clock.advance(3000)
@@ -385,7 +385,7 @@ test('a cut folder file that fails to read still counts its IDs', async ($, on) 
 // ---------------------------------------------------------------- Delete duplicate tickets after numbering
 // Property: two identical tickets that share a leading ID can still be removed after numbering gave the copy an ID.
 
-test('a duplicate numbered as is still found and removed by Delete duplicate tickets', async ($, on) => {
+test('a duplicate numbered as #T0007 #T0005 is still found and removed by Delete duplicate tickets', async ($, on) => {
   const clock = mock.clock(on)
   sharedStore(on, new Map())
   const files: Record<string, string> = { [T]: '- [ ] #T0005 Fix the parser\n- [ ] #T0005 Fix the parser\n- [ ] #T0006 Other' }

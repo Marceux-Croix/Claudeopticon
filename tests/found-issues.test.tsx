@@ -225,12 +225,12 @@ test('a prompt the mod submitted as a nudge keeps the snapshot and the count; a 
   await found.onTurnEnd($, answer)
   await settle()
   expect(sent).toHaveLength(2)
-  // The nudge runs as a turn of its own: it must not take a new snapshot (that would hold) or reset the count.
+  // The nudge runs as a turn of its own: it must not take a new snapshot (that would hold #T0002) or reset the count.
   await found.onPrompt($, { text: sent[0]!, origin: { kind: 'plugin', name: 'claudeopticon' } })
   await found.onTurnEnd($, answer)
   await settle()
   expect(sent).toHaveLength(2)
-  // A user prompt snapshots and resets the count.
+  // A user prompt snapshots #T0002 and resets the count.
   await found.onPrompt($, user('next task'))
   state.files = withNew('- [ ] #T0002 new item\n- [ ] #T0003 other\n')
   await found.onTurnEnd($, answer)

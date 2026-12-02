@@ -224,7 +224,7 @@ test('a ticket whose category is not a string draws with no category chip, and n
  * above the button row, at any card width and any number of buttons; the card stays a plain image, the same size as the
  * others, so it is never drawn in another frame.
  */
-test(' a peer tag is a yellow pill that names the owner, on its own row, at any width and button count; the card stays an image', () => {
+test('a peer tag is a yellow pill that names the owner, on its own row, at any width and button count; the card stays an image', () => {
   const view = buildView([], [], 0)
   const item: ItemView = { text: '#T1 Ship the parser', status: 'in_progress', owners: [], key: '#t1', peer: { name: 'Fix the board' } }
   const none = ticketSvg(item, view, 400, { isSent: false, actions: 2 })

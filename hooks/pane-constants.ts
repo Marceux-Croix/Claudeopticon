@@ -50,7 +50,7 @@ export const SEARCH_MIN_CELLS = 24
  * overestimate. A card drawn wider than the pane scales down to the pane's exact width, and the buttons placed over a card
  * in cells (Stop, tips) then land on the scaled card at any real cell width, since both use this value. An underestimate
  * draws every card short of the pane, out of line with the buttons outside the cards, and a Stop button over the badge
- * (, 8.5 fell short after a desktop update, 2026-10-24).
+ * (8.5 fell short after a desktop update, 2026-10-24).
  */
 export const CELL_PX = 10
 

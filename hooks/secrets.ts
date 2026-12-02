@@ -316,19 +316,19 @@ export function hideSecrets(text: string): string {
 
 /**
  * The ticket IDs a hidden line keeps: a `#` and an ID of the mod's form, as a word of its
- * own: `#T`, a digit, then digits and capitals (``, ``, the old `#T12`), and only an ID
+ * own: `#T`, a digit, then digits and capitals (`#T0037`, `#T002B`, the old `#T12`), and only an ID
  * the mod's own parser gives a value (`ticketValue`: at most 6 characters after the `T`, under the
  * end of the number line). Any other `#word` may be the secret (`--password #Hunter2`,
  * `PW=(#hunter2)`), so it goes; so does a `#` glued to the text before it (`-p#Hunter2`). An ID that
- * is the line's only secret goes too (`token:`, keptIds). The one residual: a secret of the
+ * is the line's only secret goes too (`token: #T0037`, keptIds). The one residual: a secret of the
  * mod's ID form on a line that holds another secret is kept, as it cannot be told from a reference
- * there (`token: PW=x`). Exported for the tests.
+ * there (`token: #T0037 PW=x`). Exported for the tests.
  */
 export const KEPT_ID = /(?<![^\s(\[,])#[Tt]\d[0-9A-Z]*(?![0-9A-Za-z])/g
 
 /**
  * KEPT_ID for text normalize changed, where the ID is in lower case: `#t0037`, `#t1`. The same
- * `ticketValue` bound holds on both paths, so `#t0037abc` (7 characters) goes as `abc` does.
+ * `ticketValue` bound holds on both paths, so `#t0037abc` (7 characters) goes as `#T0037abc` does.
  */
 export const KEPT_NORMALIZED_ID = /(?<![^\s(\[,])#t\d[0-9a-z]*(?![0-9A-Za-z])/g
 

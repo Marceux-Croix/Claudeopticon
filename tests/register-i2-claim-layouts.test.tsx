@@ -375,7 +375,7 @@ test('a cut folder file whose first read fails stops new IDs, with one toast, un
   await $.prompt.submit({ text: 'go' } as never)
   expect(prompt.line()).toBeUndefined()
   expect(toasts.filter(one => one.includes(CUT) && one.includes('did not read')).length).toBe(1)
-  // Once it reads, the IDs go above its.
+  // Once it reads, the IDs go above its #T0050.
   isBroken = false
   await $.prompt.submit({ text: 'again' } as never)
   const ids = offered(prompt.line())

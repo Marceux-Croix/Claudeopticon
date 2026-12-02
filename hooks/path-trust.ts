@@ -83,7 +83,7 @@ export async function trustProblem($: EngineInterface, path: string): Promise<st
   }
   const [nReal, nRoot] = [normPath(real).normalize('NFC'), normPath(root).normalize('NFC')]
 
-  // The global checks (M02; ): discovery drops a folder whose real path was global at
+  // The global checks (M02): discovery drops a folder whose real path was global at
   // load, and loadGlobals adds the real path of a linked global folder, so the `isGlobalTodo` test below
   // is defense in depth for those. A folder can still reach here global: a symlink at `~/.claude`, HOME,
   // CLAUDE_CONFIG_DIR or `~/.claude/.claude_todo` made after the load, which the loop over

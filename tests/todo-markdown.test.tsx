@@ -198,7 +198,7 @@ test('a comment nested in a list item hides its lines; indent counts from the it
 
 /** Property: a code fence inside a list item (indent measured from the item's content column) hides its lines. */
 test('a fence inside a list item hides its example lines; indent counts from the item content', () => {
-  // The PA state: a 4-space fence under `- [ ] Document the grammar`.
+  // The PA state: a 4-space fence under `- [ ] #T0001 Document the grammar`.
   const text = '- [ ] #T0001 Document the grammar\n    ```md\n    - [ ] example line\n    ```\n- [ ] #T0002 next'
   expect(parseTodo(text).map(item => item.text)).toEqual(['#T0001 Document the grammar', '#T0002 next'])
   // Behind a valid first case: a fence that opens under a later item, and a tilde fence under an ordered item (P1b).

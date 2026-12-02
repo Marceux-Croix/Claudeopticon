@@ -16,7 +16,7 @@ export const MAX_NAMED = 8
 /** The first words of every nudge: the mod tells its own nudge from its other prompts (a ticket button) by it. */
 export const NUDGE_PREFIX = 'Found-issues rule:'
 
-/** `(noted: ...)` marks existing code noted for the backlog, not a found issue (owner rule,). */
+/** `(noted: ...)` marks existing code noted for the backlog, not a found issue (owner rule). */
 export const EXEMPT = /\((?:blocked|arch|noted):/i
 /** A `[~]` item an agent works on (`agent <id>, due <HH:MM> UTC`) is work in flight. */
 export const IN_FLIGHT = /\bagent\b.*\bdue\b/i

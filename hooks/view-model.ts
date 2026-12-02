@@ -295,7 +295,7 @@ export type TicketColumn = { name: string; items: ItemView[] }
 export type TicketOrder = 'group' | 'recency'
 
 /**
- * The item's own ID as its text writes it (``), for the card's ID chip; undefined for an item
+ * The item's own ID as its text writes it (`#T0007`), for the card's ID chip; undefined for an item
  * with no ID of its own. A line that only mentions another ticket's ID has none.
  */
 export function itemChipId(item: ItemView): string | undefined {
@@ -372,7 +372,7 @@ export function columnsThatFit(width: number, columns: number, gap: number, min:
 
 /**
  * A board column's width in px once the columns of its row fill the pane: the pane less the gaps between the
- * columns, shared alike. A last row with fewer columns widens them to fill it (): Open goes
+ * columns, shared alike. A last row with fewer columns widens them to fill it: Open goes
  * double wide under the other two.
  */
 export function columnPx(paneW: number, inRow: number, gapPx: number): number {

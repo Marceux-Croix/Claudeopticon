@@ -58,7 +58,7 @@ test('insertIds leaves a line that is no checkbox alone, keeps CRLF, and the del
 
 /** Property: a stray tag in an example never moves the number line, and the toast for a full line can name its line. */
 test('an example tag past the end of the line is no taken value, and lineHolding finds the line of an ID', async () => {
-  // The states: `0` and `Z` in a fenced example; their IDs are read but carry no value.
+  // The states: `#T202410` and `#T9ZZZZZ` in a fenced example; their IDs are read but carry no value.
   const fenced = (tag: string) => `- [ ] #T0001 a\n\`\`\`\n- [ ] ci ${tag}\n\`\`\`\n- [ ] new`
   for (const tag of ['#T202410', '#T9ZZZZZ']) {
     const ids = textIds(fenced(tag))

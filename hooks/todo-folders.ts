@@ -258,7 +258,7 @@ export async function rediscoverFolders($: EngineInterface): Promise<void> {
   await boundedJob($, search.catch(() => undefined))
 }
 
-/** The real path of the session's project root when the last folder search started: a scan or prompt that finds another one searches again. A shell `cd` does not count (). */
+/** The real path of the session's project root when the last folder search started: a scan or prompt that finds another one searches again. A shell `cd` does not count. */
 let searchedIn: string | undefined
 
 /**

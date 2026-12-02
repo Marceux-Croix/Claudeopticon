@@ -15,7 +15,7 @@ export function todoKind(name: string): TodoKind {
 /** The extensions of a todo file. A `.html` file also reads HTML checkbox items (`todoKind`). */
 export const TODO_EXTENSIONS = ['.md', '.html'] as const
 
-/** True for the name or path of a todo file: it ends in `.md` or `.html`, in any case (`X.MD` too,). */
+/** True for the name or path of a todo file: it ends in `.md` or `.html`, in any case (`X.MD` too). */
 export function isTodoFileName(name: string): boolean {
   const lower = name.toLowerCase()
 

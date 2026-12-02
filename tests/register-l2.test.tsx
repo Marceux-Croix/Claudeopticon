@@ -282,7 +282,7 @@ test('indented code right after a heading: the example line is never numbered', 
 })
 
 test('an indented-code example under a heading that reuses a real ticket\'s ID never renames the ticket', async ($, on) => {
-  // The L3R2-198b state: the old reading wrote `- [ ] Fix the parser`.
+  // The L3R2-198b state: the old reading wrote `- [ ] #T0003 #T0001 Fix the parser`.
   const text = '## Format of a ticket\n    - [ ] #T0001 Fix the parser\n\n## Work\n- [ ] #T0001 Fix the parser\n- [ ] #T0002 other'
   const { files } = await run($, on, text)
   expect(files[T]).toBe(text)

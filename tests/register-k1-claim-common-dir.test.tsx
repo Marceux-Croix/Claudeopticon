@@ -422,7 +422,7 @@ for (const tag of ['#T202410', '#T9ZZZZZ', '#T20241']) {
   })
 }
 
-test('an ID at the end of the line (, in an example): no block is claimed, and one toast names the line', async ($, on) => {
+test('an ID at the end of the line (in an example): no block is claimed, and one toast names the line', async ($, on) => {
   const clock = mock.clock(on)
   const files: Record<string, string> = { '/repo/.claude_todo/TODO.md': '- [ ] #T0001 a\n```md\n- [ ] #T1ZZZZ last example\n```\n- [ ] new one' }
   const fake = k1Disk(on, files, { cwd: '/repo', listed: ['.claude_todo/TODO.md'], dirs: ['/repo/.git'] })

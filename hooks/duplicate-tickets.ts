@@ -18,7 +18,7 @@ export function foldParts(line: string, kind: TodoKind = 'md'): { key: string; i
   if (m === null) {
     return undefined
   }
-  // A copy that numbering gave an ID in front of the one it repeats (` Fix`): its parts after both IDs.
+  // A copy that numbering gave an ID in front of the one it repeats (`#T0007 #T0005 Fix`): its parts after both IDs.
   const n = new RegExp(`^ #(${ID_SRC})(?=\\s|$)(.*)$`).exec(m[3]!)
 
   return { key: `${m[1]}#${m[3]}`, id: m[2]!, ...(n === null ? {} : { inner: { key: `${m[1]}#${n[2]}`, id: n[1]! } }) }
@@ -40,8 +40,8 @@ function htmlFoldParts(head: string, text: string, tail: string): { key: string;
  * item's own leading ID, are letter for letter the same. The first of each group stays. Returns the
  * text without the others, with references to a removed ticket's ID rewritten to the kept one, the
  * removed tickets, and the ID map (old lowercase to kept). An ID that a kept ticket owns is never remapped.
- * A copy that numbering gave its own ID before the repeated one (` Fix the parser` after
- * `Fix the parser`) is a copy of the earlier line that leads with that second ID.
+ * A copy that numbering gave its own ID before the repeated one (`#T0007 #T0005 Fix the parser` after
+ * `#T0005 Fix the parser`) is a copy of the earlier line that leads with that second ID.
  */
 export function removeDuplicateTickets(markdown: string, kind: TodoKind = 'md'): { text: string; removed: { id: string; kept: string }[]; map: Record<string, string> } {
   const seen = new Map<string, string>()
@@ -91,7 +91,7 @@ export function removeDuplicateTickets(markdown: string, kind: TodoKind = 'md'):
       kept.push(line)
       continue
     }
-    // A numbered copy (` Fix the parser`) repeats an earlier `Fix the parser`: the line it names by its second ID.
+    // A numbered copy (`#T0007 #T0005 Fix the parser`) repeats an earlier `#T0005 Fix the parser`: the line it names by its second ID.
     const key = `${section}\0${parts.key}`
     const inner = parts.inner === undefined ? undefined : seen.get(`${section}\0${parts.inner.key}`)
     const first = seen.get(key) ?? (inner !== undefined && inner.toLowerCase() === parts.inner!.id.toLowerCase() ? inner : undefined)

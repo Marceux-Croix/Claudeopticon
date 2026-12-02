@@ -42,7 +42,7 @@ export const leadingId = (text: string): string | undefined => new RegExp(`^#(${
 
 /**
  * The text with every inline code span (CommonMark: a run of backticks up to the next run of the same
- * length) blanked to spaces, so a word inside one (`` `` ``, an example) is never read as an ID
+ * length) blanked to spaces, so a word inside one (`` `#T002B` ``, an example) is never read as an ID
  *. A run with no closing run is plain text, and stays.
  *
  * Linear in the text: one pass finds every backtick run, indexed by its length; each opening

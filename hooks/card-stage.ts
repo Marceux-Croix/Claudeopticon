@@ -39,7 +39,7 @@ export const PAD = 16
 const MAX_WIDTH = 4096
 export let W = 384
 export let INNER = W - PAD * 2
-/** The pane's width in CSS pixels: the board's ticket columns grow with it. Equal to `W` since the cards lost their 960 px cap (). */
+/** The pane's width in CSS pixels: the board's ticket columns grow with it. Equal to `W` since the cards lost their 960 px cap. */
 export let PANE = W
 
 /**

@@ -155,7 +155,7 @@ export function sectionCount(text: string, heading: string): number {
 
 /**
  * The lines of one source file with every item ID that `used` has already replaced by the next free
- * ID (`` when `#T1` and `#T2` are taken; `#PROJ3` for other letters), and the references to it in the other
+ * ID (`#T0003` when `#T1` and `#T2` are taken; `#PROJ3` for other letters), and the references to it in the other
  * lines of the file rewritten the same way. `used` (lowercase IDs) gains each ID the file ends up with.
  * `renames` maps old (lowercase) to new; `pairs` lists them as written, for the toast. A new ID also
  * skips every ID in `reserved` (lowercase): the IDs of the other files still to come. Lines in a

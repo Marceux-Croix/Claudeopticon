@@ -127,7 +127,7 @@ test('a session stores its presence record: root, held tickets and the name Clau
   expect(ui).toBeDefined()
 })
 
-test(' a ticket a peer holds shows in In progress with the owner tag and Send, on an open box too, as on the peer\'s own board; the claim ends when the ticket is done', async ($, on) => {
+test('a ticket a peer holds shows in In progress with the owner tag and Send, on an open box too, as on the peer\'s own board; the claim ends when the ticket is done', async ($, on) => {
   const { clock, store } = setup($, on)
   const ui = await open($)
   await run(clock, 6)

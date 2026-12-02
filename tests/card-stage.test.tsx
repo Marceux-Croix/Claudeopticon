@@ -35,7 +35,7 @@ test('every card carries the light palette, swapped in by the system theme', asy
   }
 })
 
-test(' setWidth gives the cards and the board the full pane width', () => {
+test('setWidth gives the cards and the board the full pane width', () => {
   setWidth(2000)
   expect(W).toBe(2000)
   expect(PANE).toBe(2000)

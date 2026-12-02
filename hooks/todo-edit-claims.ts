@@ -14,7 +14,7 @@ export type TodoEditBefore = ReadonlyMap<string, ReadonlyMap<string, ItemStatus>
 
 /**
  * The todo files a main-conversation call may write: an Edit or Write by its path, and a Bash
- * command that names the todo folder (a script that rewrites a box,), every live todo file.
+ * command that names the todo folder (a script that rewrites a box), every live todo file.
  * None for a helper's call, or a call that does not touch the todo folder.
  */
 export function todoEditPaths(input: Record<string, unknown>, tool: string, isMain: boolean): string[] {

@@ -184,7 +184,7 @@ declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
     ['a block quote then a lazy example line', '> The format of a ticket:\n    - [ ] #T0001 Fix the parser'],
     ['an HTML details block with an example at column 0', '<details>\n- [ ] #T0001 Fix the parser\n</details>'],
   ] as const) {
-    test(`V203 ${name}: the real ticket below keeps its ID`, { timeoutMs: 60_000 } as never, async ($, on) => {
+    test(`V203 ${name}: the real #T0001 ticket below keeps its ID`, { timeoutMs: 60_000 } as never, async ($, on) => {
       const clock = mock.clock(on)
       const T = '/repo/.claude_todo/TODO.md'
       const files: Record<string, string> = { [T]: head + REAL }

@@ -182,7 +182,7 @@ test('endLabelWidth holds the glyphs of every end label character at 12 px', () 
   expect(endLabelWidth('12', ' live')).toBeGreaterThanOrEqual(12 * (0.556 * 2) + 12 * (0.278 + 0.222 + 0.222 + 0.5 + 0.556))
 })
 
-// ---------------------------------------------------------------- and (never on a trace)
+// ---------------------------------------------------------------- (never on a trace)
 
 /** The 420 states (scripts/hero-fuzz-seeded.ts), drawn once per width. */
 const R5 = seededStates(420)
@@ -216,7 +216,7 @@ for (const width of SEEDED_WIDTHS) {
       // (a) zero failures among the states that have a clear place; (b) every failing state has none.
       expect(clearHit).toEqual([])
       // A bound on the crowded states, so a layout that takes more plot width fails: 18 at 300 px
-      // and 1 at 384 px with the dual token axis. With the rate on its own axis ()
+      // and 1 at 384 px with the dual token axis. With the rate on its own axis
       // the rate line fills the plot height: 47 at 300 px (a 101 px plot) and 3 at 384 px; at most 12 percent of the 420.
       expect(noClear.length).toBeLessThanOrEqual(50)
     } else {

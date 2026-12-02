@@ -134,7 +134,7 @@ test('peerHolds counts planned tickets of a peer, and a silent record still coun
   expect(PEER_IGNORE_MS).toBe(86_400_000)
 })
 
-test(' holdings: work in hand counts on any box but done; a planned claim only while the box is in progress or queued', () => {
+test('holdings: work in hand counts on any box but done; a planned claim only while the box is in progress or queued', () => {
   const list = [file({ items: [
     { text: '#T1 one', status: 'queued', id: 'T1' },
     { text: '#T2 two', status: 'pending', id: 'T2' },

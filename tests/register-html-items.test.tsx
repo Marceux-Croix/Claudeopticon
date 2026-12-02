@@ -70,7 +70,7 @@ test('the Done button and move_ticket write only the input tag of an HTML item, 
   expect(files[H]).toBe(['<ul>', '  <li><input type="checkbox" checked> #T0002 Open &lt;x&gt;</li>  ', "  <li><input type='checkbox' id='a'/> #T0004 Next</li>", '</ul>'].join('\n'))
   const answer = String(((await $.tool.call({ tool: 'mcp__claudeopticon__move_ticket', item: '#T0004', to: 'queued', reason: 'order the work' } as never)) as { result?: unknown }).result)
   expect(answer).toContain('Moved')
-  // The tag's own id stays, and so does its `/>` close (): only the box attributes change.
+  // The tag's own id stays, and so does its `/>` close: only the box attributes change.
   expect(files[H]).toBe(['<ul>', '  <li><input type="checkbox" checked> #T0002 Open &lt;x&gt;</li>  ', '  <li><input type="checkbox" data-state="queued" id="a"/> #T0004 Next</li>', '</ul>'].join('\n'))
 })
 

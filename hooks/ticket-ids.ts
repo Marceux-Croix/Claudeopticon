@@ -35,7 +35,7 @@ export function lostIds(mine: ReadonlyMap<string, Reservation>, stored: Iterable
 export const RESERVE_MS = 2 * 60 * 60 * 1000
 
 /**
- * The longest `T` suffix that is read as a number at all: a longer `#T` word (`005`)
+ * The longest `T` suffix that is read as a number at all: a longer `#T` word (`#T20241005`)
  * is a plain word. Leading zeros aside, VALUE_END below is the limit that counts.
  */
 export const SUFFIX_MAX = 6
@@ -44,9 +44,9 @@ export const SUFFIX_MAX = 6
  * The end of the number line: the first value that does not count, `T20000`. The
  * mod's form is 4 characters (`T0001` to `T9ZZZ`, 466,559 values); past `9ZZZ` the IDs go on at 5,
  * and the 5-character values that start with `1` (`T10000` to `T1ZZZZ`, 1,679,616 more) are the
- * margin. A `#T` word at or above it (a date-like tag `0` or ``, a placeholder
- * `Z`) is a plain word, so one stray tag, even in an example, never moves the next IDs for good
- * or uses up the line. The cost: a 5-character tag that starts with `1` (``) still counts.
+ * margin. A `#T` word at or above it (a date-like tag `#T202410` or `#T20241`, a placeholder
+ * `#T9ZZZZZ`) is a plain word, so one stray tag, even in an example, never moves the next IDs for good
+ * or uses up the line. The cost: a 5-character tag that starts with `1` (`#T12345`) still counts.
  */
 export const VALUE_END = 2 * 36 ** 4
 

@@ -148,7 +148,7 @@ export function boardFiles($: EngineInterface, kit: PaneKit, view: View, card: C
                 {slot(`ticket-row-left-${item.file ?? file.name}-${item.key}`, row.left)}
                 {actions.map((action, i) => [
                   ...(i === 0 ? [] : [slot(`ticket-gap-${action.name}-${item.file ?? file.name}-${item.key}`, row.gap)]),
-                  // Plain: the glyph with no native frame, centered on its background ().
+                  // Plain: the glyph with no native frame, centered on its background.
                   <Box key={keyText(`ticket-bg-${action.name}-${item.file ?? file.name}-${item.key}`)} width={`${row.chip}%`} height="100%" flexShrink={0} justifyContent="center" alignItems="center">
                     <Button
                       key={keyText(action === SEND_ACTION ? `ticket-${item.file ?? file.name}-${item.key}` : `ticket-${action.name}-${item.file ?? file.name}-${item.key}`)}

@@ -65,7 +65,7 @@ test('the box forms the rules name are the ones the parser reads, and the forms 
 
 /**
  * Property: the rules tell Claude the ID forms the mod offers: 4 characters, and 5 when a 5-character ID is
- * in use (one `` tag gives `T12346` at once, batch M) or the 4-character ones run out.
+ * in use (one `#T12345` tag gives `T12346` at once, batch M) or the 4-character ones run out.
  */
 test('the rules allow the 5-character IDs the mod offers past T9ZZZ', () => {
   expect(RULES).toContain('the mod gives 5 (`#T10000`, `#T12346`) when a 5-character ID is in use or the 4-character ones run out')

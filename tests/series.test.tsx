@@ -124,7 +124,7 @@ test('stepAxes plots the visible values only, so a value that left the window no
   expect(stepAxes(undefined, high, HERO_NOW).agents.max).toBe(24)
 })
 
-// ---------------------------------------------------------------- ,
+// ----------------------------------------------------------------
 
 test('a load with a kept count and no token point seeds the trace at that count, with the compaction marked inside the window', () => {
   const now = 200 * MIN

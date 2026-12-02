@@ -47,7 +47,7 @@ export function numberedNote(lines: readonly string[]): string | undefined {
   return note('The Claudeopticon pane (the claudeopticon mod) gave an ID to these todo tickets that had none, and wrote it into the todo file. Use these IDs from now on:', lines, DATA_MARK)
 }
 
-/** A rename line (`- <heading>: #T7 is now`) with its heading, a folder's name, quoted; any other line as it is. */
+/** A rename line (`- <heading>: #T7 is now #T0009`) with its heading, a folder's name, quoted; any other line as it is. */
 const quoteRenameHeading = (line: string): string => line.replace(/^- ([^]*): (#\S+ is now #\S+)$/, (_, heading: string, rename: string) => `- ${quoteName(heading)}: ${rename}`)
 
 /** The one-time note for Claude after IDs were renumbered. */

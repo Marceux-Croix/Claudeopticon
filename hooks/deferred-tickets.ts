@@ -1,4 +1,4 @@
-/** The ticket IDs that Claude's own text puts off until later: "after X lands, is next". */
+/** The ticket IDs that Claude's own text puts off until later: "after X lands, #T0042 is next". */
 
 import { ID_SRC } from './todo-markdown'
 

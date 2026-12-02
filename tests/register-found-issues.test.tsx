@@ -54,7 +54,7 @@ for (const line of ['- [ ] #T0002 new item (blocked: needs X)', '- [ ] #T0002 ne
   })
 }
 
-// ----------------------------------------------------------------, (review B, F1 to F3)
+// ---------------------------------------------------------------- (review B, F1 to F3)
 
 /** A fake repo with two old open tickets, a prompt hook that records prompt texts, and an answer below the turn end. */
 function quietRepo($: TestApi, on: OnApi, log?: string[]) {
@@ -140,7 +140,7 @@ test('a prompt queued while a turn runs leaves the running turn its snapshot, an
   await sleep(30)
   expect(repo.nudges()).toHaveLength(1)
   expect(repo.nudges()[0]).toContain('#T0003')
-  // The queued prompt's turn makes nothing new: its snapshot holds, so its end names nothing.
+  // The queued prompt's turn makes nothing new: its snapshot holds #T0003, so its end names nothing.
   await answerEnd($, { turnId: 't2' })
   await sleep(30)
   expect(repo.nudges()).toHaveLength(1)

@@ -22,7 +22,7 @@ test('ticket IDs: T plus a digit then digits and letters parse in any case, #TOD
 
 test('the next free ticket IDs follow the highest value, old or new, and skip forms that start with a letter', () => {
   expect(nextTicketIds([], 2)).toEqual(['T0001', 'T0002'])
-  // Old #T25 (77) then (78).
+  // Old #T25 (77) then #T0026 (78).
   expect(nextTicketIds(['t25'], 3)).toEqual(['T0026', 'T0027', 'T0028'])
   expect(nextTicketIds(['t0029', 'T1'], 2)).toEqual(['T002A', 'T002B'])
   expect(nextTicketIds(['t002a', 'proj9'], 1)).toEqual(['T002B'])
@@ -64,7 +64,7 @@ test('a long #T word is a plain word on the number line, and nextTicketIds never
  */
 test('a #T word at or past VALUE_END is a plain word, and the line is full only past T1ZZZZ', () => {
   expect(VALUE_END).toBe(parseInt('20000', 36))
-  // The states: a 6-digit date tag and `Z` beside a real ID.
+  // The states: a 6-digit date tag and `#T9ZZZZZ` beside a real ID.
   expect(nextTicketIds(['t0001', 't202410'], 1)).toEqual(['T0002'])
   expect(nextTicketIds(['t0001', 'T9ZZZZZ'], 1)).toEqual(['T0002'])
   // removed `isLineFull`, which no code called: "the line is full" is now said as no next ID.

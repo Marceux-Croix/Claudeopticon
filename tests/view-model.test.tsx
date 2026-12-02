@@ -305,7 +305,7 @@ test('rowsOf keeps every column: three columns two to a row give a second row wi
 
 // ---------------------------------------------------------------- tickets another session holds
 
-test(' a ticket a peer works on shows in In progress on any open box, as on its own board; a planned one stays in Queued while queued or in progress; done and unknown tickets are left; this session holdings win', () => {
+test('a ticket a peer works on shows in In progress on any open box, as on its own board; a planned one stays in Queued while queued or in progress; done and unknown tickets are left; this session holdings win', () => {
   const file: TodoFile = { name: 'OPEN.md', folder: '/repo/.claude_todo', mtimeMs: 1, items: parseTodo('- [~] #T1 Ship the parser\n- [>] #T2 Review the copy\n- [ ] #T3 Third\n- [x] #T4 Done one\n- [>] #T5 Agent on a queued box\n- [ ] #T6 Planned, now open') }
   const id = (n: number) => `/repo/.claude_todo/OPEN.md\t#t${n}`
   const peers = new Map<string, PeerClaim>([

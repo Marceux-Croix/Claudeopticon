@@ -77,7 +77,7 @@ const idless = (line: string, kind: TodoKind): string => stripIds(withoutLeadId(
 /** True when the source line is the copied one: the same, or the same with one ID numbering put in front of its text. */
 const isAsCopied = (copied: string, now: string, kind: TodoKind): boolean => now === copied || withoutLeadId(now, kind) === copied
 
-/** The renames a mark's renumbering notes name (`- <heading>: #T7 is now`), old (lowercase) to new. */
+/** The renames a mark's renumbering notes name (`- <heading>: #T7 is now #T0009`), old (lowercase) to new. */
 function toldRenames(told: readonly string[]): Record<string, string> {
   const renames: Record<string, string> = {}
   for (const note of told) {

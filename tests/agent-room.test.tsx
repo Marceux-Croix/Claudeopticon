@@ -56,7 +56,7 @@ test('a full area shorter than the tallest gets one blank for the rest', () => {
 
 test('a full area keeps its trailing blank when the cards fill the tallest height, so no row gap comes or goes', () => {
   const cards = [timelineHeight(3), AGENT_CARD_MIN_PX, AGENT_CARD_MIN_PX, AGENT_CARD_MIN_PX, AGENT_CARD_MIN_PX]
-  // Before a full area that met the tallest height drew no blank, and one more child (and row gap) once a card shrank.
+  // Before the blank was drawn, a full area that met the tallest height drew no blank, and one more child (and row gap) once a card shrank.
   const full = holdRoom({ tallestPx: 0 }, cards, 3)
   expect(full.blanks).toHaveLength(1)
   expect(full.blanks[0]).toBeGreaterThanOrEqual(1)

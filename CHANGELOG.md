@@ -2,7 +2,7 @@
 
 ## 1.1.15
 
-A one-loop review of the whole mod (2026-12-01): 80 findings, 79 fixed with tests (a few in part) and 1 rejected.
+A one-loop review of the whole mod (2026-12-01): 80 findings: 76 fixed with tests, 3 fixed in part and 1 rejected.
 
 ### Fixes
 
@@ -33,7 +33,7 @@ A one-loop review of the whole mod (2026-12-01): 80 findings, 79 fixed with test
 
 - `scripts/claim-race.ts` runs the engine's claim code, starts all workers together, leaves no worker behind when it is killed, and takes `--seed N`.
 - `check-reads` and `check-writes` fail on an allowed entry that matches no call; `check-modules` fails on a listed module name that is no file in `hooks/`.
-- The docs match the code: session files in "What the mod writes", the test layout (61 of 142 modules are tested through the register tests), the time limits, the session list, the macOS and Linux limit of the session file, and the 2.1.331 floor. The images `agents.svg` and `pane.svg` are drawn again.
+- The docs match the code: session files in "What the mod writes", the test layout (52 of 146 modules are tested through the register tests), the time limits, the session list, the macOS and Linux limit of the session file, and the 2.1.331 floor. The images `agents.svg` and `pane.svg` are drawn again.
 - Removed dead code: the mkdir fallback of the todo write, `sectionBodies`, `MOD_NAME`, unused imports and exports.
 
 ## 1.1.14

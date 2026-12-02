@@ -32,7 +32,7 @@ Add a test for each change in behavior, in the test file of the module you chang
 
 ## Module layout
 
-Each file in `hooks/` has one responsibility, which its first line states. Before you add code, find the module for it. Put a new responsibility in a new file, with its own test file. A module has a test file at `tests/<module>.test.tsx`, or its cases run through a named `tests/register*.test.tsx` file (61 of the 142 modules have no file of their own and are tested that way).
+Each file in `hooks/` has one responsibility, which its first line states. Before you add code, find the module for it. Put a new responsibility in a new file, with its own test file. A module has a test file at `tests/<module>.test.tsx`, or its cases run through a named `tests/register*.test.tsx` file (52 of the 146 modules have no file of their own and are tested that way).
 
 - `register.tsx` is the hooks module that `hooks.json` loads. It only wires: it registers the hooks and calls into the modules, and it holds the constants that `claude plugin validate` reads only from that file (the tool names and the pane ID). Never add logic to it.
 - A function that calls the engine takes `$` as its first argument and lives in the module of its responsibility. `claude plugin validate` follows `$` into the mod's own files, and it refuses a `$` put in an object or a closure state.

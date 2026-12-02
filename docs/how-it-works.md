@@ -157,7 +157,7 @@ Each file in `hooks/` has one responsibility. `hooks.json` loads only `register.
 | `trash-files.ts` | Moving a file to the trash and opening the archive, per platform |
 | `turn-hooks.ts` | The turn.step and turn.complete hooks: the token count of each model request, and the end of a turn |
 
-A module has a test file at `tests/<module>.test.tsx`, or its cases run through a named `tests/register*.test.tsx` file (61 of the 142 modules have no file of their own and are tested that way). New code gets its own test file. The `tests/register*.test.tsx` files hold the cases that run the mod through the fake engine. Its fakes come from older suites in blocks of their own, because their names repeat.
+A module has a test file at `tests/<module>.test.tsx`, or its cases run through a named `tests/register*.test.tsx` file (52 of the 146 modules have no file of their own and are tested that way). New code gets its own test file. The `tests/register*.test.tsx` files hold the cases that run the mod through the fake engine. Its fakes come from older suites in blocks of their own, because their names repeat.
 
 ## The hooks
 

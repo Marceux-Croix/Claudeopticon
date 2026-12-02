@@ -2,8 +2,6 @@
 
 ## 1.1.15
 
-A one-loop review of the whole mod (2026-12-01): 80 findings: 76 fixed with tests, 3 fixed in part and 1 rejected.
-
 ### Fixes
 
 - Two sessions in one repo no longer give out IDs from one block. The engine lists every folder with a modification time of 0, so each live ID claim read as stale and was taken over; a claim's age now comes from `fs.stat`, and a claim whose stat fails counts as live. The test fakes and `scripts/claim-race.ts` now model the engine's listing.

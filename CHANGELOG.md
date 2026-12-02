@@ -44,20 +44,20 @@
 
 ### Changes
 
-- The store is written far less often. It is one JSON file every session shares, and each write rewrites all of it: measured on 2026-12-01 at 1.69 MB, rewritten about 44 times a minute. The token total, the graph points and the agent rows are now written at most every 20 seconds, and at once at the end of each turn and of the session. A hot reload can lose up to 20 seconds of counts.
+- The store is written far less often. It is one JSON file every session shares, and each write rewrites all of it. The token total, the graph points and the agent rows are now written at most every 20 seconds, and at once at the end of each turn and of the session. A hot reload can lose up to 20 seconds of counts.
 - A session's presence record is written every 30 seconds while nothing in it changes, not every 5; a change still writes at once. The peer heartbeat was about half of all store writes.
 - A finished agent's stored row leaves out what only a live agent uses: its brief, current step, progress and automatic ticket links.
 - When a finished agent is still open 10 minutes after it finished, because nothing stopped it, the mod names it to Claude once, with its task ID, and asks Claude to stop it with TaskStop unless it will send it follow-up work. The rules text says the same.
 
 ### Fixes
 
-- The store kept the data of sessions that left the session list in a write race, for good: 86 sessions were kept against the 20 meant. Each session note now also finds the sessions that hold keys but are not in the list, and clears them in the same two steps, so a live session keeps its keys. A cleared session's presence record and told notes go too, and keys are removed, not overwritten with null. The store has a 4 MiB limit, past which every write is refused.
+- The store kept the data of sessions that left the session list in a write race, for good. Each session note now also finds the sessions that hold keys but are not in the list, and clears them in the same two steps, so a live session keeps its keys. A cleared session's presence record and told notes go too, and keys are removed, not overwritten with null. The store has a 4 MiB limit, past which every write is refused.
 
 ## 1.1.12
 
 ### Fixes
 
-- A large board no longer leaves the desktop pane blank ("has not drawn in this pane"). From 1.1.8 to 1.1.11, each ticket button's background, hover background and tip was an image of its own: 421 images and a 357 KB tree on a board of about 17 tickets, against 25 images in 1.1.7. The card's own image now draws the rounded backgrounds, each button sits on its background in a slot sized in whole percent of the card, and the tip is text on a dark label. The buttons add no image. Pointing at a button shows the desktop's own hover highlight and a bold glyph, as in 1.1.10.
+- A large board no longer leaves the desktop pane blank ("has not drawn in this pane"). From 1.1.8 to 1.1.11, each ticket button's background, hover background and tip was an image of its own, so a board drew hundreds of images. The card's own image now draws the rounded backgrounds, each button sits on its background in a slot sized in whole percent of the card, and the tip is text on a dark label. The buttons add no image. Pointing at a button shows the desktop's own hover highlight and a bold glyph, as in 1.1.10.
 
 ## 1.1.11
 
@@ -143,7 +143,6 @@
 - `/claudeopticon-status` reports the loaded version, the project and repo roots, each todo folder and file with its item counts and kind, the option values, the time of the last scan and any unread files: the check after a reload.
 - The rules text is about 4,900 characters (about 1,225 tokens), down from 5,810, with every rule kept.
 - `hooks/register.tsx` is split from 6,628 lines into about 60 modules, one responsibility each; it now only wires the hooks. No behavior change.
-- The test suite runs in about 85 s, down from about 240 s; the timing tests are steady under machine load.
 - A `.html` todo file also reads HTML checkbox items, so it reads well in a browser: one `<li><input type="checkbox"> text</li>` line per item, the box in the tag (`checked` done, `data-state="queued"`, `data-state="in-progress"`). Numbering, the archive (under the same `<h1>` to `<h6>` heading), Consolidate, Delete duplicate tickets, the ticket buttons and move_ticket work on them; a box change rewrites only the input tag, to one canonical form, and keeps the tag's other attributes. A `.md` file never reads an HTML item. Consolidate leaves a `.html` source with HTML items that a central `TODO.md` would not read, and names it.
 
 ### Fixes

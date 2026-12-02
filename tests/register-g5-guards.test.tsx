@@ -275,32 +275,39 @@ for (const [name, path, link] of [
   })
 }
 
-// ---------------------------------------------------------------- writeFile makes a missing folder
+// ---------------------------------------------------------------- a write into a missing folder
+// Property: the engine's write makes a missing folder itself, so the mod makes none: the archive is written once, and
+// a write that fails for another cause (no permission) is tried once and reported, with no `mkdir -p` and no second write.
 
-for (const [name, exit, isWritten] of [
-  ['mkdir works', 0, true],
-  ['mkdir fails', 1, false],
-  ['mkdir is not found', 127, false],
-] as const) {
-  test(`a write into a missing archive folder makes it with mkdir -p and writes again: ${name}`, async ($, on) => {
-    const clock = mock.clock(on)
-    const files: Record<string, string> = { [LIVE]: '- [x] #T1 Done\n- [ ] #T2 Open' }
-    const holder: { calls: string[] } = { calls: [] }
-    const made = () => exit === 0 && holder.calls.includes('mkdir -p /repo/.claude_todo/archive')
-    const { calls } = repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'], mkdirExit: exit, failWrite: path => path === ARCHIVE && !made() })
-    holder.calls = calls
-    await open($)
-    await clock.advance(12000)
-    expect(calls).toContain('mkdir -p /repo/.claude_todo/archive')
-    if (isWritten) {
-      expect(files[ARCHIVE]).toBe('- [x] #T1 Done\n')
-      expect(files[LIVE]).toBe('- [ ] #T2 Open')
-    } else {
-      expect(files[ARCHIVE]).toBeUndefined()
-      expect(files[LIVE]).toBe('- [x] #T1 Done\n- [ ] #T2 Open')
-    }
-  })
-}
+test('a write into a missing archive folder is one write: the engine makes the folder, the mod runs no mkdir', async ($, on) => {
+  const clock = mock.clock(on)
+  const files: Record<string, string> = { [LIVE]: '- [x] #T1 Done\n- [ ] #T2 Open' }
+  const log: string[] = []
+  const { calls } = repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'], log })
+  await open($)
+  await clock.advance(12000)
+  expect(files[ARCHIVE]).toBe('- [x] #T1 Done\n')
+  expect(files[LIVE]).toBe('- [ ] #T2 Open')
+  expect(log.filter(line => line === `write:${ARCHIVE}`).length).toBe(1)
+  expect(calls.filter(call => call.startsWith('mkdir'))).toEqual([])
+})
+
+test('a create of the archive that fails with a permission error is tried once: no mkdir, no second write, the source stays, one toast', async ($, on) => {
+  const clock = mock.clock(on)
+  const files: Record<string, string> = { [LIVE]: '- [x] #T1 Done\n- [ ] #T2 Open' }
+  const log: string[] = []
+  const toasts: string[] = []
+  on('ui.toast', (_$, e) => (toasts.push(JSON.stringify(e)), { value: undefined }) as never)
+  const { calls } = repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'], log, failWrite: path => path === ARCHIVE })
+  await open($)
+  await clock.advance(12000)
+  // Each pass tries the write once and no more: a failed create is never followed by a folder made and a second write.
+  expect(log.filter(line => line === `write:${ARCHIVE}`).length).toBeGreaterThan(0)
+  expect(calls.filter(call => call.startsWith('mkdir'))).toEqual([])
+  expect(files[ARCHIVE]).toBeUndefined()
+  expect(files[LIVE]).toBe('- [x] #T1 Done\n- [ ] #T2 Open')
+  expect(toasts.filter(one => one.includes('archive')).length).toBe(1)
+})
 
 // ---------------------------------------------------------------- agents
 

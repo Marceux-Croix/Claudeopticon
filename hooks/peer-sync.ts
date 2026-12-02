@@ -10,6 +10,8 @@ import { callDetail, callSummary } from './tool-calls'
 import { sessionOf } from './id-reservations'
 import { itemOfTicket } from './orchestrator-tickets'
 import { redraw } from './pane-redraw'
+import { SESSION_RETRY_MS } from './kept-records'
+import { isInList, pruneSessions } from './session-roster'
 import { S, loadedGroups, orchTickets } from './state'
 import { storeSet, tryGet } from './store-access'
 
@@ -52,8 +54,9 @@ export function presenceRoot(): string | undefined {
 /**
  * One step of the presence work, run by every tick and guarded against overlap: stores this session's
  * record when its holdings or name changed, or PRESENCE_EVERY_MS after the last store; reads the
- * peers' records every PEERS_EVERY_MS and redraws when the tickets they hold changed. The store has
- * no key listing, so the peers are those in the session list (`sessions-recent`); a session leaves
+ * peers' records every PEERS_EVERY_MS and redraws when the tickets they hold changed. A peer's record is
+ * read by its session ID, so the peers are those in the session list (`sessions-recent`; `tryKeys` serves
+ * the sweep of stranded sessions only); a session leaves
  * no end event the mod can see, so a dead session's record just goes stale (PEER_IGNORE_MS).
  */
 export async function peerStep($: EngineInterface, now: number): Promise<void> {
@@ -103,7 +106,22 @@ export async function peerStep($: EngineInterface, now: number): Promise<void> {
     if (!list.ok) {
       return
     }
-    const records = (await Promise.all(peerIds(list.value, me).map(async id => ({ id, got: await tryGet($, presenceKey(id)) })))).flatMap(one => (one.got.ok ? [{ id: one.id, value: one.got.value }] : []))
+    // A list that does not name this session lost its note in a write race: peers do not see this session until its next
+    // note, up to SESSION_TOUCH_MS later. It notes itself now (the note is throttled as the save's is).
+    if (!isInList(list.value, me) && !S.isTouching && (S.touchFailedAt === undefined || now - S.touchFailedAt >= SESSION_RETRY_MS || now < S.touchFailedAt)) {
+      S.isTouching = true
+      void pruneSessions($)
+        .catch(() => undefined)
+        .finally(() => {
+          S.isTouching = false
+        })
+    }
+    const reads = await Promise.all(peerIds(list.value, me).map(async id => ({ id, got: await tryGet($, presenceKey(id)) })))
+    // A peer whose record did not read is not a peer that holds nothing: nothing changes this pass, as for a list that did not read.
+    if (!reads.every(one => one.got.ok)) {
+      return
+    }
+    const records = reads.flatMap(one => (one.got.ok ? [{ id: one.id, value: one.got.value }] : []))
     const own = new Set([...held.tickets, ...held.agentTickets, ...held.planned])
     const found = peerHolds(records, me, root, now, own)
     // A ticket this session claims that a peer claims too: told once per peer claim.

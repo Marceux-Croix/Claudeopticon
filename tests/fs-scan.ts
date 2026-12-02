@@ -402,8 +402,17 @@ const lineAt = (text: string, index: number): number => text.slice(0, index).spl
  * a second copy of it elsewhere, is not allowed. Every way around the call text is named too,
  * anywhere, in the layer as well. Comments are skipped; a line holds one finding at most.
  */
-export function unroutedCalls(sources: Readonly<Record<string, string>>, spec: ScanSpec): string[] {
+export function unroutedCalls(sources: Readonly<Record<string, string>>, spec: ScanSpec, used?: Set<AllowedCall>): string[] {
   const out: string[] = []
+  // An allowed entry that exempts a call is recorded in `used`, so a caller can name the entries that exempt nothing.
+  const allows = (file: string, fn: string, at: number, within: (fn: string, at: number) => boolean, line: string): boolean => {
+    const one = spec.allowed.find(entry => entry.file === file && entry.fn === fn && within(fn, at) && entry.line === line)
+    if (one !== undefined) {
+      used?.add(one)
+    }
+
+    return one !== undefined
+  }
   for (const [file, text] of Object.entries(sources)) {
     // An escaped identifier is read as the engine reads it: `$.f\u0073` is `$.fs`.
     const isJsx = /\.[jt]sx$/.test(file)
@@ -439,7 +448,7 @@ export function unroutedCalls(sources: Readonly<Record<string, string>>, spec: S
         }
         const at = lineAt(code, m.index! + Math.max(0, m[0].indexOf('$')))
         const fn = enclosing(codeLines, at)
-        if (!found.has(at) && !spec.allowed.some(one => one.file === file && one.fn === fn && within(fn, at) && one.line === lines[at]!.trim())) {
+        if (!found.has(at) && !allows(file, fn, at, within, lines[at]!.trim())) {
           found.set(at, `${file}:${at + 1}: ${why} (in ${fn || 'top level'})`)
         }
       }
@@ -457,7 +466,7 @@ export function unroutedCalls(sources: Readonly<Record<string, string>>, spec: S
         continue
       }
       const line = lines[at]!.trim()
-      if (spec.allowed.some(one => one.file === file && one.fn === fn && within(fn, at) && one.line === line)) {
+      if (allows(file, fn, at, within, line)) {
         continue
       }
       // The call and the lines that go on with it (a chained `.catch` on the next line).
@@ -472,4 +481,16 @@ export function unroutedCalls(sources: Readonly<Record<string, string>>, spec: S
   }
 
   return out
+}
+
+/**
+ * The allowed entries that exempt no call in `sources`, as `file (in fn): line`. An entry whose line was
+ * edited or removed would otherwise stay in the list and could exempt a later call that happens to match it.
+ * Only entries whose file is in `sources` are named, so a scan of a partial source set names none of the others.
+ */
+export function unusedAllowed(sources: Readonly<Record<string, string>>, spec: ScanSpec): string[] {
+  const used = new Set<AllowedCall>()
+  unroutedCalls(sources, spec, used)
+
+  return spec.allowed.filter(one => !used.has(one) && one.file in sources).map(one => `${one.file} (in ${one.fn}): ${one.line}`)
 }

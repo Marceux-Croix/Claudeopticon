@@ -61,6 +61,18 @@ test('a task notification whose status is an Object prototype key reports no end
   expect(notifiedEnd('<task-id>a1</task-id><status>Timed_Out</status>')).toEqual({ id: 'a1', status: 'failed', isInterim: false })
 })
 
+test('a phrase or a tag inside the agent result never sets the interim mark, the ID or the status', () => {
+  const head = '<task-notification><task-id>a1</task-id><status>completed</status><summary>Agent "review" completed</summary>'
+  // State 1: the phrase only in the result.
+  expect(notifiedEnd(`${head}<result>quote: is waiting on its own background work</result></task-notification>`)).toEqual({ id: 'a1', status: 'completed', isInterim: false })
+  // State 2: the other phrase in the result, and a note-shaped tag inside it.
+  expect(notifiedEnd(`${head}<result><note>background work of its own still running</note></result>`)?.isInterim).toBe(false)
+  // State 3: a result that holds its own task-id and status tags changes neither.
+  expect(notifiedEnd(`${head}<result><task-id>zz</task-id><status>failed</status></result>`)).toEqual({ id: 'a1', status: 'completed', isInterim: false })
+  // The engine's own interim words still count.
+  expect(notifiedEnd(`<task-id>a1</task-id><status>completed</status><summary>Agent "x" is waiting on its own background work</summary><result>done</result>`)?.isInterim).toBe(true)
+})
+
 test('a completed notification that waits on background work of its own is interim', () => {
   const note = '<task-id>a1</task-id><status>completed</status><summary>Agent "x" is waiting on its own background work</summary><note>This agent stopped with background work of its own still running.</note>'
   expect(notifiedEnd(note)).toEqual({ id: 'a1', status: 'completed', isInterim: true })

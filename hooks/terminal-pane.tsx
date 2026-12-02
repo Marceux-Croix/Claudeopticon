@@ -3,7 +3,6 @@
 import type { EngineInterface, RenderInput } from 'claude-code'
 import type { View } from './card-types'
 import type { PaneKit } from './pane-kit'
-import { isEnded } from './agent-ends'
 import { agentColor, agentLabel, ORCH } from './agent-identity'
 import { clock, elapsed, tokens } from './card-format'
 import { ACCENT, DANGER, GREEN } from './card-stage'

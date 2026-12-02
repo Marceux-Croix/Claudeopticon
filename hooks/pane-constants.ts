@@ -9,6 +9,9 @@ export const ROOM_TIP = 'Limit UI shift reserves interface space so new agent ac
 
 export const TICK_MS = 1000
 
+/** The longest Svg source the pane takes, in characters: the engine refuses the whole pane for a longer one. */
+export const MAX_SVG_SOURCE = 131_072
+
 export const SCAN_EVERY = 3
 
 /** Ticks between full resyncs: every file reread whatever its mtime, the categories reloaded, the agent list asked again. */
@@ -18,7 +21,7 @@ export const CLOCK_MS = 5000
 
 export const ITEMS_SHOWN = 12
 
-/** The corner button's offsets from the card's lower right corner, in cells: about even in px. */
+/** Offsets of a ticket tip and of the Stop button from the card's lower right corner, in cells. The ticket buttons use ROW_RIGHT and ROW_BOTTOM in ticket-button-row.ts (image px). */
 export const ACTION_RIGHT = 2
 
 export const ACTION_BOTTOM = 1

@@ -3,7 +3,7 @@
 import type { EngineInterface } from 'claude-code'
 import { envDirs, isWinPath, resolveAgainst } from './path-forms'
 import { DIR, findTodoDirWith, replaceGlobals } from './repo-folders'
-import { TIMED_OUT } from './time-limit'
+import { inTime, RUN_LIMIT_MS, TIMED_OUT } from './time-limit'
 import { fsBounded, noteTimedOut, realOf, runInTime } from './fs-bounds'
 import { sessionHome } from './session-places'
 import { S } from './state'
@@ -23,19 +23,47 @@ export async function findTodoDir($: EngineInterface): Promise<string | undefine
     exists: path => fsBounded($, () => $.fs.exists(at(path))),
     kind: path => fsBounded($, () => $.fs.stat(at(path))).then(stat => stat.kind).catch(() => undefined),
     realPath: path => realOf($, at(path)),
-    read: path => $.fs.read(at(path)).then(text => (typeof text === 'string' ? text : '')).catch(() => ''),
+    // A read that fails or never answers rejects: the caller takes the nearest folder as unknown, never as "outside a worktree".
+    read: path => fsBounded($, () => $.fs.read(at(path))).then(text => (typeof text === 'string' ? text : '')),
   })
 }
 
 /** A path relative to the session's project root `home` made absolute against it; as it is when there is no home. */
 export const atHome = (home: string | undefined) => (path: string): string => (home === undefined ? path : resolveAgainst(home, path))
 
+/** One environment variable through the engine (`$.env.get`, no process); the name is a literal at each call, as the engine's validator needs. */
+function engineEnv($: EngineInterface, name: 'HOME' | 'USERPROFILE' | 'CLAUDE_CONFIG_DIR'): Promise<string | undefined> {
+  switch (name) {
+    case 'HOME':
+      return $.env.get('HOME')
+    case 'USERPROFILE':
+      return $.env.get('USERPROFILE')
+    default:
+      return $.env.get('CLAUDE_CONFIG_DIR')
+  }
+}
+
 /**
- * Reads one environment variable as the forms of an absolute folder (`envDirs`): through `printenv`
- * (no shell), and where `printenv` cannot start (Windows has none) through PowerShell with the name
- * as a fixed literal. Empty when unset, failed, timed out, or not an absolute path.
+ * Reads one environment variable as the forms of an absolute folder (`envDirs`): through the engine's
+ * `$.env.get`, with no child process; empty when it is unset or not an absolute path. A call
+ * that does not answer is a failure, told once, and the mod fails closed as for no home. Where
+ * the engine has no `$.env.get` (an older version), through `printenv` (no shell), and where `printenv`
+ * cannot start (Windows has none) through PowerShell with the name as a fixed literal.
  */
 async function envPath($: EngineInterface, name: 'HOME' | 'USERPROFILE' | 'CLAUDE_CONFIG_DIR'): Promise<string[]> {
+  const asked = await inTime(
+    Promise.resolve().then(() => engineEnv($, name)).then((value): { value: string | undefined } | undefined => ({ value }), () => undefined),
+    RUN_LIMIT_MS,
+    (ms, fire) => $.clock.after(ms, fire),
+  )
+  if (asked === TIMED_OUT) {
+    noteTimedOut($, ['$.env.get', name])
+
+    return []
+  }
+  if (asked !== undefined) {
+    return envDirs(asked.value)
+  }
   // Bounded: a call that does not return is a failure, told once, and the mod fails closed as for no home.
   const ask = async (argv: string[]) => {
     const ran = await runInTime($, argv)

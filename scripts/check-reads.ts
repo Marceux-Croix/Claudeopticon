@@ -10,7 +10,7 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hookSources } from './node-sources.ts'
-import { unroutedReads } from '../tests/read-scan.ts'
+import { unroutedReads, unusedReads } from '../tests/read-scan.ts'
 
 const mod = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // Every source of the mod outside tests/, any [cm]?[jt]sx? file; a symlink fails the gate, never read.
@@ -31,4 +31,12 @@ if (found.length > 0) {
   }
   process.exit(1)
 }
-console.log(`check-reads: ${Object.keys(sources).length} files, every todo read goes through the read layer.`)
+const stale = unusedReads(sources)
+if (stale.length > 0) {
+  console.error(`check-reads: ${stale.length} allowed read(s) in tests/read-scan.ts match no call (remove or fix the entry):`)
+  for (const one of stale) {
+    console.error(`  ${one}`)
+  }
+  process.exit(1)
+}
+console.log(`check-reads: ${Object.keys(sources).length} files, every fs.read of a todo file goes through the read layer.`)

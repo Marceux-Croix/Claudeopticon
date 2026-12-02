@@ -3,6 +3,8 @@
 
 import { expect, mock, test } from 'claude-code/testing'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
 type Api = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
@@ -17,6 +19,10 @@ type Opts = {
   links?: Record<string, string>
   /** A directory whose list never answers (while the predicate holds). */
   hangList?: (path: string) => boolean
+  /** A file whose read never answers (while the predicate holds). */
+  hangRead?: (path: string) => boolean
+  /** A path ending in /.git is a file (a linked worktree), not a folder. */
+  gitFile?: boolean
   /** A store call (`get` or `set`) that rejects. */
   storeFails?: (op: 'get' | 'set', key: string) => boolean
   /** The value of CLAUDE_CONFIG_DIR, when set. */
@@ -84,7 +90,7 @@ function repoWith(on: On, files: Record<string, string>, opts: Opts) {
       throw new Error('ENOENT')
     }
 
-    return { value: { kind: e.path in files ? 'file' : 'dir', size: 0, mtimeMs: 1, isLink: false, realPath: opts.links?.[e.path] ?? (inside(e.path) ? e.path : e.path.endsWith('.claude_todo') ? near(e.path) : R) } } as never
+    return { value: { kind: e.path in files || (opts.gitFile === true && e.path.endsWith('/.git')) ? 'file' : 'dir', size: 0, mtimeMs: 1, isLink: false, realPath: opts.links?.[e.path] ?? (inside(e.path) ? e.path : e.path.endsWith('.claude_todo') ? near(e.path) : R) } } as never
   })
   on('fs.list', (_$, e) => {
     if (opts.hangList?.(e.path) === true) {
@@ -95,6 +101,9 @@ function repoWith(on: On, files: Record<string, string>, opts: Opts) {
   })
   on('fs.read', (_$, e) => {
     reads.push(e.path)
+    if (opts.hangRead?.(e.path) === true) {
+      return new Promise(() => undefined) as never
+    }
 
     return { value: files[near(e.path)] ?? '' } as never
   })
@@ -353,4 +362,98 @@ test('a session that left the list in a race has its keys removed; one that note
   expect(deleted).toContain(`presence:${LOST}`)
   // Only keys that exist are removed.
   expect(deleted).not.toContain(`archived:${LOST}`)
+})
+
+// ---------------------------------------------------------------- a hung read of a `.git` file
+// Property: a read of the `.git` file that never answers is a failed read: the scan ends after the call limit, and the
+// folders are found again when the disk answers.
+
+test('a read of the .git file that never answers ends the scan', { timeoutMs: 120_000 } as never, async ($, on) => {
+  const clock = mock.clock(on)
+  const files: Record<string, string> = {}
+  const gate = { hang: true }
+  repoWith(on, files, { listed: [], hasNearest: false, hangRead: path => gate.hang && path.endsWith('.git'), gitFile: true })
+  await $.session.start({ cwd: '/repo' } as never).catch(() => undefined)
+  const opening = open($).then(() => 'done')
+  for (let i = 0; i < 40; i += 1) {
+    await clock.advance(1000)
+  }
+  const outcome = await Promise.race([opening, new Promise(resolve => setTimeout(() => resolve('hung'), 500))])
+  expect(outcome).toBe('done')
+})
+
+// ---------------------------------------------------------------- the orphan sweep and the keys every session shares
+
+/**
+ * The sweep takes a session ID only from a key whose suffix has the shape of one: `reserved:<repo root>` and
+ * `archive-wrote:<archive path>` are shared by every session, and a path is no session ID. A key of a session that is gone
+ * is still removed in the same run.
+ */
+test('the orphan sweep keeps reserved:<repo root> and archive-wrote:<archive path>, and still removes the keys of a session that is gone', { timeoutMs: 180_000 } as never, async ($, on) => {
+  const clock = mock.clock(on)
+  const files: Record<string, string> = { '/repo/.claude_todo/TODO.md': '- [ ] #T1 Fix' }
+  const { store } = repoWith(on, files, { listed: ['.claude_todo/TODO.md'] })
+  const deleted: string[] = []
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  on('store.delete', (_$, e) => {
+    deleted.push((e as { key: string }).key)
+    store.delete((e as { key: string }).key)
+
+    return { value: undefined } as never
+  })
+  const SHARED = ['reserved:/repo', 'archive-wrote:/repo/.claude_todo/archive/TODO.md', 'reserved:C:\\repo']
+  for (const key of SHARED) {
+    store.set(key, { held: true })
+  }
+  store.set('agents:gone-session', [{ id: 'x' }])
+  store.set('reserved:gone-session', { held: true })
+  store.set('sessions-recent', [])
+  await $.session.start({ cwd: '/repo' } as never).catch(() => undefined)
+  await open($)
+  for (let s = 0; s < 60; s += 1) {
+    await clock.advance(60_000)
+  }
+  for (const key of SHARED) {
+    expect(store.has(key)).toBe(true)
+    expect(deleted).not.toContain(key)
+  }
+  // The sweep works: the session that is gone loses its keys, the no-folder reservation form included.
+  expect(store.has('agents:gone-session')).toBe(false)
+  expect(store.has('reserved:gone-session')).toBe(false)
+})
+
+// Property: a drop queue an older version wrote with repo roots in it clears no key every session shares, and the queue is
+// written again without them; a real session in the same queue is still cleared.
+test('a drop queue that holds a repo root clears no reserved:<repo root> key, and still clears a queued session', { timeoutMs: 180_000 } as never, async ($, on) => {
+  const clock = mock.clock(on)
+  const files: Record<string, string> = { '/repo/.claude_todo/TODO.md': '- [ ] #T1 Fix' }
+  const { store } = repoWith(on, files, { listed: ['.claude_todo/TODO.md'] })
+  const deleted: string[] = []
+  on('store.keys', () => ({ value: [...store.keys()] }) as never)
+  on('store.delete', (_$, e) => {
+    deleted.push((e as { key: string }).key)
+    store.delete((e as { key: string }).key)
+
+    return { value: undefined } as never
+  })
+  const SHARED = ['reserved:/repo', 'reserved:/home/a/My App', 'reserved:C:\\repo']
+  for (const key of SHARED) {
+    store.set(key, { held: true })
+  }
+  store.set('agents:gone-session', [{ id: 'x' }])
+  store.set('sessions-recent', [])
+  store.set('sessions-dropping', [['/repo', 1], ['gone-session', 1], ['/home/a/My App', 1], ['C:\\repo', 1]])
+  await $.session.start({ cwd: '/repo' } as never).catch(() => undefined)
+  await open($)
+  for (let s = 0; s < 60; s += 1) {
+    await clock.advance(60_000)
+  }
+  for (const key of SHARED) {
+    expect(store.has(key)).toBe(true)
+    expect(deleted).not.toContain(key)
+  }
+  expect(store.has('agents:gone-session')).toBe(false)
+  const queued = JSON.stringify(store.get('sessions-dropping') ?? [])
+  expect(queued).not.toContain('repo')
+  expect(queued).not.toContain('My App')
 })

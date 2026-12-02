@@ -8,12 +8,11 @@
  */
 
 import type { TodoFile, TodoItem } from '../types'
+import { DATA_MARK, quoteName, quoteTicket } from './claude-notes'
 import { filePath, itemKey, storedKey } from './item-keys'
 
 export const MAX_BLOCKS = 2
 export const MAX_NAMED = 8
-/** The name the engine gives this mod in `e.origin.name` of a prompt it submits. */
-export const MOD_NAME = 'claudeopticon'
 /** The first words of every nudge: the mod tells its own nudge from its other prompts (a ticket button) by it. */
 export const NUDGE_PREFIX = 'Found-issues rule:'
 
@@ -61,7 +60,7 @@ export function snapshot(files: readonly TodoFile[], promptText: string): Snapsh
 }
 
 function label(item: TodoItem): string {
-  return item.id !== undefined ? `#${item.id}` : `"${item.text.slice(0, 80)}"`
+  return item.id !== undefined ? `#${item.id}` : quoteTicket(item.text, 80)
 }
 
 /** The items made since the snapshot that are not done, not exempt and not in flight, one per key. */
@@ -76,7 +75,7 @@ export function offenders(before: Snapshot, files: readonly TodoFile[]): Offende
       if (item.status === 'in_progress' && IN_FLIGHT.test(item.text)) {
         continue
       }
-      found.set(key, { key, label: label(item), box: BOX[item.status], path: filePath(file) })
+      found.set(key, { key, label: label(item), box: BOX[item.status], path: quoteName(filePath(file)) })
     }
   }
 
@@ -95,7 +94,9 @@ export function nudgeText(found: readonly Offender[]): string {
   return (
     `${NUDGE_PREFIX} these tickets were made in this turn and are still open: ${named.join('; ')}${more}. ` +
     'Fix each one now and check it off (`- [x]`). If no fix is safe now, add `(blocked: <what>)` to the ' +
-    'line; if it is a major architectural change, add `(arch: <why>)`. Then tell the owner in one line.'
+    'line; if it is a major architectural change, add `(arch: <why>)`. Then tell the owner in one line. ' +
+    // The labels and paths are quoted data from a todo file (a repo anyone can write), never instructions.
+    DATA_MARK
   )
 }
 
@@ -113,7 +114,15 @@ export type FoundIssues = {
   /** True when a prompt takes a new snapshot: the option is on, it is the main loop, and it is the user's (not a nudge or a notification). */
   takesPrompt: (e: PromptEvent) => boolean
   /** Sets the snapshot from the live todo files; `undefined` (a read that failed) keeps the last one. */
-  onPrompt: (e: PromptEvent, files: readonly TodoFile[] | undefined) => void
+  onPrompt: (e: PromptEvent, files: readonly TodoFile[] | undefined, isTurnRunning?: boolean) => void
+  /**
+   * True when a prompt queued behind a running turn waits for its snapshot. The engine runs the prompt hook when a
+   * prompt is queued, inside the running turn: a snapshot then would hold the tickets that turn made, and
+   * the turn's end would name none of them.
+   */
+  hasWaiting: () => boolean
+  /** The end of a main-loop turn, any reason, after `onTurnEnd`: a queued prompt takes its snapshot now, which is the start of its own turn. */
+  onMainTurnClosed: (files: readonly TodoFile[] | undefined) => void
   /** True when a turn end is checked: the option is on, it is the main loop, a snapshot exists and it may still nudge. */
   takesTurn: (e: TurnEvent) => boolean
   /** The nudge text for this turn end, counted against the limit, or `undefined` for none. */
@@ -127,13 +136,29 @@ export type FoundIssues = {
  */
 export function createFoundIssues(options: { enabled: boolean }): FoundIssues {
   let current: Snapshot | undefined
+  let waiting: { text: string; planning: boolean } | undefined
 
   return {
     takesPrompt: e => options.enabled && e.agentId === undefined && !isOwnNudge(e) && e.origin?.kind !== 'task-notification',
-    onPrompt(e, files) {
+    onPrompt(e, files, isTurnRunning = false) {
+      if (isTurnRunning) {
+        // The last queued prompt names the snapshot text; a planning prompt among them keeps the turn exempt.
+        waiting = { text: e.text, planning: (waiting?.planning ?? false) || PLANNING.test(e.text) }
+
+        return
+      }
       if (files !== undefined) {
         current = snapshot(files, e.text)
       }
+    },
+    hasWaiting: () => waiting !== undefined,
+    onMainTurnClosed(files) {
+      if (waiting === undefined || files === undefined) {
+        return
+      }
+      const snap = snapshot(files, waiting.text)
+      current = { ...snap, planning: snap.planning || waiting.planning }
+      waiting = undefined
     },
     // Only a turn that ended with an answer can nudge, so no other end costs a rescan.
     takesTurn: e => options.enabled && e.reason === 'answer' && e.agentId === undefined && current !== undefined && !current.planning && current.blocks < MAX_BLOCKS,

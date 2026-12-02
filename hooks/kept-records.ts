@@ -180,16 +180,21 @@ export const SESSION_PREFIXES = ['agents', 'agents-base', 'archived', 'series', 
 /** The per-session keys a cleared session loses: its own keys, its presence record and its told notes. */
 export const CLEARED_PREFIXES = [...SESSION_PREFIXES, 'presence', 'told-notes'] as const
 
+/** What a session ID looks like: the characters an ID has and no `/` or `\`, so no path is taken for one, and no ID names a path outside a folder. */
+export const SESSION_ID_SHAPE = /^[A-Za-z0-9_-]{1,128}$/
+
 /**
  * The session IDs that hold a per-session key among `keys`. A session that left the session list in a write
- * race was never found dropped, so its keys stayed for good; the sweep finds it here.
+ * race was never found dropped, so its keys stayed for good; the sweep finds it here. Only a suffix with the shape of a
+ * session ID counts: `reserved:<repo root>` and `archive-wrote:<archive path>` are shared by every session, and a path
+ * has a `/` or `\`, so they are never taken for a session (the no-folder form `reserved:<session id>` still is).
  */
 export function storedSessionIds(keys: readonly string[]): Set<string> {
   const prefixes = new Set<string>(CLEARED_PREFIXES)
   const ids = new Set<string>()
   for (const key of keys) {
     const at = key.indexOf(':')
-    if (at > 0 && prefixes.has(key.slice(0, at)) && at < key.length - 1) {
+    if (at > 0 && prefixes.has(key.slice(0, at)) && SESSION_ID_SHAPE.test(key.slice(at + 1))) {
       ids.add(key.slice(at + 1))
     }
   }
@@ -264,11 +269,15 @@ export const SESSION_DROP_CONFIRM_MS = 2 * SESSION_TOUCH_MS
 /** The most sessions waiting for their keys to be cleared that the store keeps. */
 export const KEPT_DROPPING = 200
 
-/** Reads the stored sessions waiting to be cleared back: `[id, first found droppable]` entries, the newest KEPT_DROPPING. */
+/**
+ * Reads the stored sessions waiting to be cleared back: `[id, first found droppable]` entries, the newest KEPT_DROPPING.
+ * An entry whose ID has not the shape of a session ID (a repo root an older version queued) is left out, so no clear
+ * reaches a key every session shares.
+ */
 export function readDropping(stored: unknown): Map<string, number> {
   const out = new Map<string, number>()
   for (const one of Array.isArray(stored) ? (stored as unknown[]).slice(-KEPT_DROPPING) : []) {
-    if (Array.isArray(one) && typeof one[0] === 'string' && one[0] !== '' && typeof one[1] === 'number' && Number.isFinite(one[1])) {
+    if (Array.isArray(one) && typeof one[0] === 'string' && SESSION_ID_SHAPE.test(one[0]) && typeof one[1] === 'number' && Number.isFinite(one[1])) {
       out.set(one[0], one[1])
     }
   }
@@ -383,10 +392,10 @@ function cutBrief(text: string): string {
 }
 
 /**
- * The row as the store keeps it. A live row is kept whole, its brief cut (storedBrief). An ended row keeps only
- * what a finished card draws and what a resume needs: its brief, its own report's step and progress and its auto claims
- * link only a live agent, so they are not stored. Its claims are kept: an agent resumed after a reload still links its
- * tickets by them, and by the IDs in its description. A row in memory keeps every field.
+ * The row as it is kept. A live row is kept whole, its brief cut (storedBrief). An ended row keeps what a
+ * finished card draws and what a resume needs: its brief, cut the same way (a resumed agent links its tickets by the IDs
+ * in it, and its model match reads it), and its claims. Its doing, its own report's progress and its auto claims link
+ * only a live agent, so they are not kept. A row in memory keeps every field.
  */
 export function storedRow(row: AgentRow): AgentRow {
   if (!isEnded(row.status)) {
@@ -396,5 +405,5 @@ export function storedRow(row: AgentRow): AgentRow {
   }
   const { doing: _doing, progress: _progress, autoClaims: _autoClaims, ...kept } = row
 
-  return { ...kept, brief: '' }
+  return { ...kept, brief: storedBrief(row.brief) }
 }

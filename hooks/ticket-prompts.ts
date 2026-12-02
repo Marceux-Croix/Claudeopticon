@@ -82,7 +82,7 @@ export function statusPrompt(path: string, text: string): string {
 export function sendScope(key: string): string {
   let hash = 0
   for (const char of key) {
-    hash = (hash * 31 + char.charCodeAt(0)) | 0
+    hash = (hash * 31 + char.codePointAt(0)!) | 0
   }
 
   return `send-${(hash >>> 0).toString(36)}`

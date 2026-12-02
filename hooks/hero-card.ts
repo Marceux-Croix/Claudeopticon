@@ -15,7 +15,7 @@ import { ledger } from './view-model'
 export const HERO_H = 300
 /** Trace colors, dark theme as drawn; HERO_LIGHT_CSS swaps them in the light theme. */
 export const AGENT_LINE = '#FACC15'
-export const AGENT_LINE_LIGHT = '#CA8A04'
+const AGENT_LINE_LIGHT = '#CA8A04'
 export const TOKEN_LINE = '#A3E635'
 export const TOKEN_LINE_LIGHT = '#65A30D'
 /** Tokens per minute: blue-400 on the dark stage, blue-600 on white (5.2:1, past WCAG AA for text). */
@@ -111,7 +111,7 @@ function keyRows(left: number, right: number): { x: number; entry: KeyEntry }[][
 }
 
 /** The least gap, in px, between two Compacted labels' boxes. */
-export const COMPACT_CLEAR = 4
+const COMPACT_CLEAR = 4
 
 /**
  * Where the Compacted label of the line at `x` goes: right of it (its box from x + 5, 58 px wide,
@@ -171,7 +171,7 @@ export function labelPx(label: string): number {
 }
 
 /** The right axis title's center from the plot's right edge, in px, as in the sample. */
-export const TITLE_DX = 63
+const TITLE_DX = 63
 
 const INK = { label: `fill="${LABEL}" font-weight="600"`, sub: `fill="${SUB}"`, faint: `fill="${FAINT}"` } as const
 

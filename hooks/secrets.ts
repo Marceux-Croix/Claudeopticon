@@ -23,11 +23,11 @@ import { ticketValue } from './ticket-ids'
  *    `smbclient //h/s pw`, `rabbitmqctl add_user u pw`, `bw unlock pw`, `isql dsn u pw`,
  *    `doppler secrets set NAME v`.
  *    A short option alone means many things, so it counts only after its own tool, in the same
- *    command. `sudo -S` counts only as an option of sudo itself, before the command it runs.
+ *    command and within 200 characters of it (a longer reach would make matching slow). `sudo -S` counts only as an option of sudo itself, before the command it runs.
  * 3. An assignment with a value (`NAME=v`, `NAME: v` or a JSON `"name": "v"`) to a name with a long
  *    secret word in it (password, passphrase, secret, token, api key, access key, private key, the
- *    two-word ones also with a hyphen or a space between the words, credential, AccountKey), or with a short one as a whole `_` part (`PW=`, `DB_PWD=`, `pass=`,
- *    `auth=`, `GH_PAT=`, `CREDS=`, `SSH_KEY=`). A name alone is no secret: `grep "password:"`, `TOKEN=`
+ *    two-word ones also with a hyphen or a space between the words, credential, AccountKey), or with a short one as a whole `_` part or at the end of a longer name (`PW=`, `DB_PWD=`, `pass=`,
+ *    `auth=`, `GH_PAT=`, `CREDS=`, `SSH_KEY=`, `SSHPASS=`, `DBPASS=`, `authKey`); `bypass`, `compass` and `surpass` are no secret words. A name alone is no secret: `grep "password:"`, `TOKEN=`
  *    and `grep DB_PASSWORD= .env` (a space after `=` with no quote after it ends the value)
  *    stay shown, and so do a count (`max_tokens`), a flag value that is the whole value
  *    (`DB_PASSWORD=false`, `TOKEN: null`; `PASSWORD=yes!x` is a value), a setting about the
@@ -251,7 +251,9 @@ export const SECRET_PATTERNS: readonly RegExp[] = [
   /(?:^|[^\w.-])sudo(?:\s{1,5}(?:-[A-RT-Za-z]{0,9}[ugpCDrtTUh]\s{1,5}[^\s-]\S{0,100}|-[A-RT-Za-z]{1,10}|--[a-z-]{1,20}(?:=\S{0,100})?)){0,8}\s{1,5}(?:-[A-Za-z]{0,9}S|--stdin)(?![\w-])/,
   // 3. Assignments with a value.
   new RegExp(`(?:passw(?:or)?d|passphrase|secret|token(?!s|iz)|api[-_ ]?key|access[-_ ]?key|private[-_ ]?key|credentials?|account_?key|sharedaccess(?:key|signature))(?![a-z0-9_]{0,20}_(?:${SETTING_PARTS})(?![a-z0-9]))[a-z0-9_]{0,40}["']?\\]?(?:${EQUALS}|${COLON}${PROSE})${VALUE}`, 'i'),
-  new RegExp(`(?:^|[^a-z0-9_])(?:[a-z0-9]{1,20}_){0,4}(?:pw|pwd|pass|auth|pat|creds?)(?!_(?:${SETTING_PARTS})(?![a-z0-9]))(?:_(?!(?:${SETTING_PARTS})(?![a-z0-9]))[a-z0-9]{1,20}){0,2}(?:${EQUALS}|["']\\]?(?:${EQUALS}|${COLON}))${VALUE}`, 'i'),
+  new RegExp(`(?:^|[^a-z0-9_])(?:[a-z0-9]{1,20}_){0,4}(?:[a-z0-9]{0,20}(?<!by|com|sur))?(?:pw|pwd|pass|auth|pat|creds?)(?:key)?(?!_(?:${SETTING_PARTS})(?![a-z0-9]))(?:_(?!(?:${SETTING_PARTS})(?![a-z0-9]))[a-z0-9]{1,20}){0,2}(?:${EQUALS}|["']\\]?(?:${EQUALS}|${COLON}))${VALUE}`, 'i'),
+  // A short word glued to a prefix also takes `: v` (`rootpass: abc`); alone (`pass: x`, `author: bob`) it stays prose.
+  new RegExp(`(?:^|[^a-z0-9_])[a-z0-9_]{0,20}[a-z0-9](?<!by|com|sur)(?:pw|pwd|pass|creds?)${COLON}${PROSE}${VALUE}`, 'i'),
   new RegExp(`(?:^|[^a-z0-9_])(?:[a-z0-9]{1,20}_){0,3}(?!(?:${DATA_KEYS})_key)[a-z0-9]{1,20}_key(?:${EQUALS}|["']${COLON})${VALUE}`, 'i'),
   // SQL: `IDENTIFIED BY 'pw'` (MySQL, Oracle), `PRAGMA key = 'pw'` (SQLCipher).
   /identified\s{1,5}(?:with\s{1,5}\S{1,60}\s{1,5})?by\s{1,5}(?:password\s{1,5})?["'][^"']/i,

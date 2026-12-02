@@ -32,7 +32,7 @@ At its core is a ticket system that lives in your repo. Each line in `.claude_to
 
 ## Requirements
 
-- Claude Code 2.1.308 or later is the version the mod is tested on. Older versions are untested: the mod uses engine calls (the model call `$.model.complete`, the output-truncation flag of `process.run`) that an older version may lack.
+- Claude Code 2.1.331 or later is the version the mod is tested on. Older versions are untested: the mod uses engine calls (the model call `$.model.complete`, the output-truncation flag of `process.run`) that an older version may lack.
 - The desktop app or VS Code for the card view. A terminal shows the same data as text.
 
 ## Install
@@ -43,7 +43,7 @@ Run this line in Claude Code:
 /plugin install claudeopticon --marketplace Marceux-Croix/Claudeopticon
 ```
 
-The pane opens at the start of each session. To open it again, run `/claudeopticon`. In a session that is already running, run `/reload-plugins` first. To check after a reload that the mod runs, run `/claudeopticon-status`: it prints the version, the roots, each todo folder and file scanned with its counts, the options and the scan time.
+The pane opens at the start of each session. To open it again, run `/claudeopticon`. In a session that is already running, run `/reload-plugins` first. To check after a reload that the mod runs, run `/claudeopticon-status`: it prints the version, the roots, each todo folder and file scanned with its counts, the options, whether what the session kept is loaded, the session file in use (or why the values are in the shared store) and the scan time.
 
 ## Quick start
 
@@ -237,7 +237,7 @@ Other values are constants in the module that uses them. To change one, edit tha
 | `MATCH_ITEMS` | 80 | `agent-match.ts` | Most open tickets offered to the model when it matches an agent |
 | `UNLISTED_MS` | 15000 | `agent-ends.ts` | Milliseconds before an agent that left Claude Code's list shows Ended |
 | `KEPT_AGENTS` | 200 | `kept-records.ts` | Agent rows kept per session |
-| `KEPT_SESSIONS` | 20 | `kept-records.ts` | Sessions whose data the store keeps |
+| `KEPT_SESSIONS` | 20 | `kept-records.ts` | The newest sessions whose data the store keeps (more while others are live) |
 | `ORCHESTRATOR_PAGE` | 5 | `orchestrator-history.ts` | Orchestrator lines per page |
 | `ORCHESTRATOR_KEPT` | 1000 | `orchestrator-history.ts` | Orchestrator history entries kept in memory |
 | `ARCHIVE_AFTER_MS` | 5000 | `archive-blocks.ts` | Milliseconds an item stays checked off before it moves to the archive |
@@ -276,8 +276,9 @@ All requests go through your own Claude Code session. The mod sends nothing anyw
 
 - **Todo files.** It writes the checkbox of a ticket you move, the checkbox of a ticket you allow Claude to move, an ID into each item that has none, and the move of closed items to the archive. Every todo write goes through one function that reads the file again first and writes only if the file did not change. A file that changed is skipped. The three todo buttons change todo files only when you click them: Consolidate writes and empties them, Delete duplicate tickets edits the central file, and Delete empty todos moves empty files to the Trash.
 - **`.claude_todo/categories.json`.** It remembers each ticket's group. A copy of a damaged file is kept as `categories.json.bak`, then `.bak.2` up to `.bak.10`.
-- **ID claim folders.** To give two sessions in one repo different IDs, a session claims blocks of 8 ID values by making an empty entry for the block. The entries are in `claudeopticon/id-claims` inside the git common directory (`.git` of the main checkout, shared by every worktree). Only when that folder cannot be made, and the common directory is `<root>/.git`, the entries go in `<root>/.claude_work/claudeopticon-id-claims`. A claim is stale after 4 hours, and the mod deletes stale entries below the next free block at most once an hour, keeping the newest entry of each block. A block a session leaves half used leaves a gap in the numbers. Two sessions never keep the same block.
-- **Nothing else on disk.** The mod never writes the global `~/.claude/.claude_todo`.
+- **ID claim folders.** To give two sessions in one repo different IDs, a session claims blocks of 8 ID values by making an empty entry for the block. The entries are in `claudeopticon/id-claims` inside the git common directory (`.git` of the main checkout, shared by every worktree). Only when that folder cannot be made, and the common directory is `<root>/.git`, the entries go in `<root>/.claude_work/claudeopticon-id-claims`. A claim is stale after 4 hours (its age is read from the entry's modification time), and the mod deletes stale entries below the next free block at most once an hour, keeping the newest entry of each block. A block a session leaves half used leaves a gap in the numbers. Two sessions never keep the same block.
+- **Session files.** `sessions/<session id>.json` in the plugin data folder holds this session's agent rows, label base, cut IDs, token series and token total; it is removed when the session leaves the list of recent sessions. Secrets are hidden before they are stored.
+- **Nothing else.** The mod writes no other file, and never writes the global `~/.claude/.claude_todo`.
 
 ### What the store keeps
 
@@ -285,7 +286,7 @@ The mod keeps these keys in the engine's store, each per session ID unless noted
 
 | Key | Holds |
 | --- | --- |
-| `agents:<session id>` | In the session file (in the store only where the data folder cannot be used). The last 200 agent rows: description, a brief of at most 600 characters, model, status, times, tool calls, progress, claims. A finished agent's row keeps no brief, step, progress or automatic links |
+| `agents:<session id>` | In the session file (in the store only where the data folder cannot be used). The last 200 agent rows: description, a brief of at most 600 characters, model, status, times, tool calls, progress, claims. A finished agent's row keeps its brief (cut to 600 characters, so a resumed agent still links its tickets by the IDs in it) but no step, progress or automatic links |
 | `agents-base:<session id>`, `agents-cut:<session id>` | How many agents came before the first kept row, and the IDs of up to 5000 rows cut from it, so labels stay fixed |
 | `series:<session id>` | The graph points, at most 2000 per line, and the compaction marks |
 | `tokens:<session id>` | The session token total and the count at the last compaction |
@@ -296,9 +297,9 @@ The mod keeps these keys in the engine's store, each per session ID unless noted
 | `consolidate-marks:<central folder path>` | The sources a Consolidate copied but did not empty yet, so a retry empties them without copying twice; shared by every session, never pruned |
 | `told-notes:<session id>` | The renumbering, numbering and removal notes Claude has not been told yet, so a reload keeps them |
 | `reserved:<repo root>` | The IDs the mod named and has not yet seen in a file, for 2 hours |
-| `sessions-recent`, `sessions-dropping` | The list of the last 20 sessions, and sessions waiting to be cleared |
+| `sessions-recent`, `sessions-dropping` | The newest 20 sessions, plus every session that noted itself in the last hour, and sessions waiting to be cleared |
 
-The store keeps the last 20 sessions. A session older than that is cleared only if it has not noted itself in the last hour; a running session notes itself every 10 minutes. A session found clearable waits 20 more minutes before its keys go, its presence record and told notes included. A session that holds keys but is missing from the list is cleared the same way. The store is one file every session shares, and each write rewrites all of it, so each session keeps its agent rows, label base, cut row IDs, graph points and token total in a file of its own, `sessions/<session id>.json` in the mod's data folder (`CLAUDE_PLUGIN_DATA`). That file is written at most every 20 seconds, and at the end of each turn and of the session. A cleared session's file is removed. Where the data folder cannot be used, these values stay in the store, as before.
+The store keeps the last 20 sessions. A session older than that is cleared only if it has not noted itself in the last hour; a running session notes itself every 10 minutes. A session found clearable waits 20 more minutes before its keys go, its presence record and told notes included. A session that holds keys but is missing from the list is cleared the same way. The store is one file every session shares, and each write rewrites all of it, so each session keeps its agent rows, label base, cut row IDs, graph points and token total in a file of its own, `sessions/<session id>.json` in the mod's data folder (`CLAUDE_PLUGIN_DATA`). That file is written at most every 20 seconds, and at the end of each turn and of the session. A cleared session's file is removed. Where the data folder cannot be used, these values stay in the store, as before. The session file is used on macOS and Linux only; on Windows the values stay in the store.
 
 ### What the mod hides
 
@@ -307,7 +308,7 @@ A text that looks like it holds a secret shows as "(hidden)" and is stored that 
 ## Limits
 
 - The token count starts the first time the mod sees a session.
-- Every outside call (a trash command, `git`, `mkdir`, `open`) and every write job has a time limit of 20 seconds, and every store call 5 seconds. A file read (exists, list, stat, a todo read) gives up after the call limit and counts as a failed read. File writes have no such limit. A call that runs over counts as failed and is told once. The call itself is not stopped; its late result is dropped.
+- Every outside call (a trash command, `git`, `mkdir`, `open`) and every write job has a time limit of 20 seconds, and every store call 5 seconds. A file read (exists, list, stat, a todo read) gives up after the call limit and counts as a failed read. The writes of a todo file have no such limit. The `.git` file reads are bounded, and so are the writes of the session file, by the store limit, because each is a whole file under a name of its own; a timed-out write may still land. A call that runs over counts as failed and is told once. The call itself is not stopped; its late result is dropped.
 - An ID block a session leaves unused is a gap in the numbers. Gaps are normal. IDs are unique, not consecutive.
 - The Orchestrator history is kept in memory, so a reload clears it.
 - Agent data is saved per session, so `/reload-plugins` keeps it. An agent that started while the mod was off shows its model after its next request, and its run time counts from the load.
@@ -321,7 +322,7 @@ A text that looks like it holds a secret shows as "(hidden)" and is stored that 
 - The pane finds the `.claude_todo/` folders once, when it starts. A new `.claude_todo/` in the session's folder or a folder above it shows at once. One made elsewhere needs `/reload-plugins` (or a new session).
 - **Consolidate todos**, **Delete empty todos** and **Delete duplicate tickets** are off in a repo whose root folder is the home `.claude` folder (`~/.claude`), because there the repo's root `.claude_todo/` is Claude Code's global todo folder, which the mod never writes to. They are also off in a git worktree. In every other repo the central todo is the repo's own root `.claude_todo/`.
 - Delete empty todos uses the system's own trash command: `trash` or Finder on macOS, `gio trash`, `trash-put` or `kioclient5` on Linux, and PowerShell on Windows. A Linux system with none of these keeps the files. On Windows it works only on a local fixed drive whose Recycle Bin is on, because elsewhere Windows deletes the file outright; on any other drive it keeps the file. Only the macOS command has been run on a real system. The Linux and Windows commands are covered by the mod's own tests only.
-- The mod reads a todo file only through one read function and writes it only through one write function. `check-reads.ts` and `check-writes.ts` (see Development) fail on any read or write that goes around them. A read that fails is never taken for an empty file.
+- The mod reads a todo file only through one read function and writes it only through one write function. `check-reads.ts` and `check-writes.ts` (see Development) fail on any `fs.read` or `fs.write` of a todo file that goes around them (a todo change made by a process command is not seen). A read that fails is never taken for an empty file.
 - Text from outside the mod is made safe before it is drawn or sent. Toasts hide bidirectional, zero-width and tag characters. The prompts the mod sends to Claude (send, status, peer), the move question and the session name show such characters as `\uXXXX` escapes, and session names drop format characters. Wrapped text counts a wide character as twice the width.
 - `report_progress` needs `done` and `total` as numbers or numeric text. `total` is capped at 10,000. A title is checked for secrets before it is cut to 80 characters. A tool description is cut to 300 characters.
 - A sort or board refresh that fails 3 times in a row shows one toast. The pane also shows a toast when the repo layout cannot be read, and when five session-list notes fail. Claude is told when the mod could not queue a ticket. A `move_ticket` dialog that cannot be shown tells Claude the user has not decided. A peer timestamp in the future counts as now.
@@ -332,7 +333,7 @@ A text that looks like it holds a secret shows as "(hidden)" and is stored that 
 
 ## Development
 
-Load the repo from its folder, run the four gates, and see [CONTRIBUTING.md](CONTRIBUTING.md). The gates run by hand. There is no CI. The two scripts run on plain Node 22.18 or later, with no `npx` and no downloads.
+Load the repo from its folder, run the four gates, and see [CONTRIBUTING.md](CONTRIBUTING.md). The gates run by hand. There is no CI. The scripts run on plain Node 22.18 or later, with no `npx` and no downloads.
 
 ```bash
 claude --plugin-dir .
@@ -342,7 +343,7 @@ node --import ./scripts/ts-resolve.mjs scripts/check-reads.ts
 node --import ./scripts/ts-resolve.mjs scripts/check-writes.ts
 ```
 
-Two more checks run by hand, when you change the matching part. `check-modules.ts` fails when a `hooks/*.ts` file is missing from the module list of CONTRIBUTING.md or the table in `docs/how-it-works.md`. `check-versions.ts` fails when `plugin.json` and `marketplace.json` name different versions. `claim-race.ts` races real processes over the ID claim folders (`node --import ./scripts/ts-resolve.mjs scripts/claim-race.ts 300` and `... scripts/claim-race.ts --layouts 200`; each exits 0, and `--old` exits 1 to show that the check finds the defect).
+Two more checks run by hand, when you change the matching part. `check-modules.ts` fails when a `hooks/*.ts` or `hooks/*.tsx` file is named in neither CONTRIBUTING.md nor `docs/how-it-works.md`, and when a name in the module list or in a table row is no file in `hooks/`. `check-versions.ts` fails when `plugin.json` and `marketplace.json` name different versions. `claim-race.ts` races real processes over the ID claim folders (`node --import ./scripts/ts-resolve.mjs scripts/claim-race.ts 300` and `... scripts/claim-race.ts --layouts 200`; each exits 0, and `--old`, `--crash` and `--layouts --no-fallback` exit 1 to show that the check finds the defect; each run prints its seed, and `--seed N` repeats a run).
 
 The cards follow the [Stage UI](https://github.com/Marceux-Croix/Stage-UI) design system.
 

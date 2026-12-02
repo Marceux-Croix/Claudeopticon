@@ -5,7 +5,7 @@ import { hasSecret, HIDDEN, hideNormalizedSecretLines, hideSecretLines, hideSecr
 import { callDetail, callSummary, describeCall } from '../hooks/tool-calls'
 import { EXTRA_RUNS, inputsOf, LARGE, RATIO_MAX, SMALL, stepRatio, superlinear, unitsOf } from './fixtures/pattern-growth'
 import { stepCounter } from './fixtures/regex-steps'
-import { J6_PLAIN, J6_SECRET, KEY_BODY, KEY_SECRET, L2_PLAIN, L2_SECRET, L3_PLAIN, L3_SECRET, M_PLAIN, M_SECRET, MORE_PLAIN, MORE_SECRET, N_PLAIN, N_SECRET, PLAIN, SECRET } from './fixtures/secret-corpus'
+import { GLUED_PLAIN, GLUED_SECRET, J6_PLAIN, J6_SECRET, KEY_BODY, KEY_SECRET, L2_PLAIN, L2_SECRET, L3_PLAIN, L3_SECRET, M_PLAIN, M_SECRET, MORE_PLAIN, MORE_SECRET, N_PLAIN, N_SECRET, PLAIN, SECRET } from './fixtures/secret-corpus'
 
 test('hideSecrets keeps the orchestrator detail rule', () => {
   expect(hideSecrets('ls -la')).toBe('ls -la')
@@ -143,6 +143,22 @@ test('hideSecrets hides the narrowed forms and keeps the plain commands next to 
   }
 })
 
+test('a short secret word glued to a prefix in an assignment is hidden, in three states', () => {
+  // State 1: behind a valid first command.
+  expect(hideSecrets('cd /srv && DBPASS=hunter2 ./run')).toBe('(hidden)')
+  // State 2: at the limit of the prefix, 20 characters before the word.
+  expect(hasSecret(`${'a'.repeat(20)}pass=hunter2`)).toBe(true)
+  // State 3: the words that only end in the letters of a short secret word stay shown.
+  for (const text of ['bypass=1', 'compass=north', 'SURPASS=1', 'export BYPASS=1']) {
+    expect(hasSecret(text)).toBe(false)
+  }
+})
+
+test('the 200 characters a short option may sit from its tool is the documented limit: 201 is shown', () => {
+  expect(hasSecret(`docker login ${'x'.repeat(197)} -p hunter2`)).toBe(true)
+  expect(hasSecret(`docker login ${'x'.repeat(201)} -p hunter2`)).toBe(false)
+})
+
 test('a narrowed form is hidden behind a valid first part, at the far end of its reach, and in a quoted JSON key', () => {
   // State 1: a valid first command; the secret is in the second one.
   expect(hideSecrets('npm test && docker login -u bob -p hunter2')).toBe('(hidden)')
@@ -163,7 +179,7 @@ test('hideSecretLines hides only the lines with a secret, and keeps their #IDs',
 // ---------------------------------------------------------------- , the corpus
 
 test('every command of the secret corpus is hidden, in the detail and the title lines', () => {
-  const secrets = [...SECRET, ...MORE_SECRET, ...L2_SECRET, ...J6_SECRET, ...L3_SECRET, ...M_SECRET, ...N_SECRET, ...KEY_SECRET]
+  const secrets = [...SECRET, ...MORE_SECRET, ...L2_SECRET, ...J6_SECRET, ...L3_SECRET, ...M_SECRET, ...N_SECRET, ...KEY_SECRET, ...GLUED_SECRET]
   expect(secrets.length).toBeGreaterThanOrEqual(413)
   expect(secrets.filter(command => !hasSecret(command))).toEqual([])
   // Each view of a Bash call: its detail, its summary and its few words.
@@ -172,7 +188,7 @@ test('every command of the secret corpus is hidden, in the detail and the title 
 })
 
 test('every ordinary command of the corpus is shown as it is', () => {
-  const plain = [...PLAIN, ...MORE_PLAIN, ...L2_PLAIN, ...J6_PLAIN, ...L3_PLAIN, ...M_PLAIN, ...N_PLAIN]
+  const plain = [...PLAIN, ...MORE_PLAIN, ...L2_PLAIN, ...J6_PLAIN, ...L3_PLAIN, ...M_PLAIN, ...N_PLAIN, ...GLUED_PLAIN]
   expect(plain.length).toBeGreaterThanOrEqual(425)
   expect(plain.filter(command => hasSecret(command))).toEqual([])
   expect(plain.filter(command => hideSecrets(command) !== command)).toEqual([])

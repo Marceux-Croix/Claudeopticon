@@ -144,6 +144,17 @@ export async function stillOpenLine($: EngineInterface): Promise<string | undefi
   return stillOpenNote(named.map(one => one.item))
 }
 
+/** The times the tickets were named, as they are now: kept before a prompt that names tickets, so a prompt that does not run can put them back. */
+export const namedAtSnapshot = (): Map<string, number> => new Map(namedAt)
+
+/** Puts the times the tickets were named back to a snapshot: the note of a dropped prompt never reached Claude, so its tickets are named again at the next prompt, not after NUDGE_REPEAT_MS. */
+export function restoreNamedAt(before: ReadonlyMap<string, number>): void {
+  namedAt.clear()
+  for (const [key, at] of before) {
+    namedAt.set(key, at)
+  }
+}
+
 /** The orchestrator as the view draws it: Running between the prompt and the end of a main-conversation turn. */
 export function orchestratorState(): OrchestratorState {
   const last = S.orchestrator.history[S.orchestrator.history.length - 1]
@@ -179,12 +190,13 @@ export function itemOfTicket(id: string): TodoItem | undefined {
 
 /**
  * Ends this session's claims, orchestrator and planned, on the tickets `refs` name (IDs or quoted text, matched as `items` are): report_progress `release`.
- * Nothing claims them again until a new move to queued or a new claim. True when a claim ended.
+ * Nothing claims them again until a new move to queued or a new claim. `isChanged` is true when a claim ended; `unmatched` are the refs that name no open ticket.
  */
-export function releaseTickets(refs: readonly string[]): boolean {
+export function releaseTickets(refs: readonly string[]): { isChanged: boolean; unmatched: string[] } {
   const live = S.todoFiles.filter(file => file.isArchived !== true)
   const open = live.flatMap(file => file.items.map(item => ({ key: keptKey(file, item), item, id: ticketId(file, item) })))
   let isChanged = false
+  const unmatched = unmatchedRefs(open, refs)
   for (const hit of bestMatches(open, refs)) {
     const one = open.find(entry => entry.key === hit.key)
     const key = storedKey(hit.key)
@@ -201,7 +213,12 @@ export function releaseTickets(refs: readonly string[]): boolean {
     S.orchTitle = undefined
   }
 
-  return isChanged
+  return { isChanged, unmatched }
+}
+
+/** The refs (IDs or quoted text) that match no open ticket, as `bestMatches` matches them: a mistyped ref the tool must not answer "Noted." for. */
+export function unmatchedRefs(open: readonly { item: TodoItem }[], refs: readonly string[]): string[] {
+  return refs.filter(ref => bestMatches(open, [ref]).length === 0)
 }
 
 /** The ticket IDs of the kept keys in the file at `path`. */

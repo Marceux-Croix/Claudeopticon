@@ -279,3 +279,30 @@ test('a list row that was alone in its group keeps its heading height in its spa
     expect(held, `row ${gone} left`).toBe(tall)
   }
 })
+
+// The pane refuses an Svg source over 131072 characters, and with it the whole pane.
+const SVG_LIMIT = 131_072
+const longText = (words: number, tag: string) => Array.from({ length: words }, (_, i) => `${tag}w${i}`).join(' ')
+
+test('with the full text open, a list of long items splits over cards that each stay under the Svg limit', async () => {
+  const items = Array.from({ length: 40 }, (_, i) => ({ text: longText(300, `i${i}`), status: 'pending' as const, owners: [], key: `k${i}` }))
+  const file: FileView = { name: 'A.md', id: 'A.md', done: 0, active: 0, total: items.length, owners: [], items, mtimeMs: 1 }
+  const cards = fileCards(file, buildView([], [], 0), 40, true)
+  expect(cards.length).toBeGreaterThan(1)
+  for (const card of cards) {
+    expect(card.source.length).toBeLessThanOrEqual(SVG_LIMIT)
+  }
+  // No item is lost by the split.
+  expect(cards.map(card => card.source).join('')).toContain('i39w299')
+})
+
+test('one item of 20000 words stays under the Svg limit in the list card and the ticket card, text open', async () => {
+  const item = { text: longText(20_000, 'x'), status: 'pending' as const, owners: [], key: 'big' }
+  const file: FileView = { name: 'A.md', id: 'A.md', done: 0, active: 0, total: 1, owners: [], items: [item], mtimeMs: 1 }
+  const view = buildView([], [], 0)
+  for (const card of fileCards(file, view, 12, true)) {
+    expect(card.source.length).toBeLessThanOrEqual(SVG_LIMIT)
+  }
+  expect(ticketSvg(item, view, 300, { isSent: false, isTextOpen: true }).source.length).toBeLessThanOrEqual(SVG_LIMIT)
+  expect(listRowPx(item, true)).toBeGreaterThan(listRowPx(item, false))
+})

@@ -19,6 +19,10 @@ export type StatusData = {
   scannedAt: number
   /** The places the scan could not read, as the scan names them. */
   unread: readonly string[]
+  /** What this session kept (agent rows, tickets, title, series, token total): which parts are loaded, and the failed reads in a row. */
+  kept: { missing: readonly string[]; failedReads: number; lastError: string | undefined }
+  /** The session file in use (its path), or why the values are in the shared store. */
+  sessionFile: string
 }
 
 const COUNT_KEYS = ['in_progress', 'queued', 'pending', 'completed'] as const
@@ -63,6 +67,12 @@ export function statusReport(data: StatusData): string {
     lines.push(`  ${name}: ${String(value)}`)
   }
   lines.push(`Last scan: ${new Date(data.scannedAt).toISOString()}`)
+  lines.push(
+    data.kept.missing.length === 0
+      ? 'Kept state: loaded'
+      : `Kept state: not loaded (${data.kept.missing.join(', ')}${data.kept.failedReads > 0 ? `; ${data.kept.failedReads} failed reads in a row` : ''}${data.kept.lastError === undefined ? '' : `; last error: ${data.kept.lastError}`}). Nothing new is saved for these until a read works.`,
+  )
+  lines.push(`Session file: ${data.sessionFile}`)
   lines.push(data.unread.length === 0 ? 'Unread: none' : `Unread (${data.unread.length}): ${data.unread.join(', ')}`)
 
   return lines.join('\n')

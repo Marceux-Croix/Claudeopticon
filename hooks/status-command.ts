@@ -2,7 +2,9 @@
 
 import type { EngineInterface } from 'claude-code'
 import { readPluginVersion } from './pane-redraw'
-import { S } from './state'
+import { loadFailureState } from './load-failures'
+import { sessionFileState } from './session-file'
+import { loadedGroups, S } from './state'
 import { statusReport } from './status-report'
 import { scan } from './todo-scan'
 
@@ -20,7 +22,12 @@ export async function runStatus($: EngineInterface, options: StatusOptions): Pro
     .then(() => $.session.root())
     .catch(() => undefined)
 
+  const missing = [...(['rows', 'tickets', 'title', 'series'] as const).filter(group => !loadedGroups.has(group)), ...(S.isBurnLoaded ? [] : ['token total'])]
+  const sessionFile = await sessionFileState($).catch(() => 'not known')
+
   return statusReport({
+    kept: { missing, ...loadFailureState() },
+    sessionFile,
     // The version session.start read; read here when that read has not ended or failed.
     version: S.pluginVersion ?? (await readPluginVersion($)),
     projectRoot: typeof projectRoot === 'string' && projectRoot !== '' ? projectRoot : undefined,

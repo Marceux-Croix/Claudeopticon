@@ -177,7 +177,7 @@ function k1Disk(on: On, files: Record<string, string>, opts: K1Opts) {
       }
     }
 
-    return { value: [...names].map(name => ({ name, kind: fileAt(`${dir}/${name}`) !== undefined ? 'file' : 'dir', size: 1, mtimeMs: 2 + writes.length, isLink: false })) } as never
+    return { value: [...names].map(name => ({ name, kind: fileAt(`${dir}/${name}`) !== undefined ? 'file' : 'dir', size: 1, mtimeMs: fileAt(`${dir}/${name}`) !== undefined ? 2 + writes.length : 0, isLink: false })) } as never
   })
   on('fs.read', (_$, e) => {
     const file = fileAt(real(map(e.path)))

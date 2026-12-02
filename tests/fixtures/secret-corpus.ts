@@ -1112,3 +1112,26 @@ export const N_PLAIN: readonly string[] = [
   'echo 1//2 of the work',
   'curl -H "x-functions-name: list" https://f.example/api/x',
 ]
+
+/** A short secret word at the end of a longer name in an assignment (`SSHPASS=`, `DBPASS=`). */
+export const GLUED_SECRET: readonly string[] = [
+  "SSHPASS=hunter2 sshpass -e ssh h",
+  "DBPASS=hunter2",
+  "ROOTPW=hunter2",
+  "ADMINPWD=abc",
+  "dbPass=hunter2",
+  "export dbpass=\"hunter2\"",
+  "rootpass: abc",
+  "\"dbPass\": \"abc\"",
+  "AUTHKEY=abc",
+  "\"authKey\": \"abc\"",
+]
+
+/** Names that only end in a short secret word, or hold it as a longer word. */
+export const GLUED_PLAIN: readonly string[] = [
+  'bypass=1',
+  'compass=north',
+  'SURPASS=1',
+  'author: bob',
+  'PATH=/usr/bin',
+]

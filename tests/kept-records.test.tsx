@@ -358,6 +358,8 @@ test('nextDropping clears a session only on a second step that still finds it no
   // A clock set back restarts the wait from the new time.
   expect([...nextDropping(waiting, [], new Set(), t - 7_200_000).pending]).toEqual([['A', t - 7_200_000]])
   expect(readDropping([['A', 5], ['', 1], ['B', 'x'], 'C'])).toEqual(new Map([['A', 5]]))
+  // A repo root an older version queued is no session ID: it is left out, at the start, in the middle and at the end.
+  expect(readDropping([['/repo', 1], ['A', 5], ['C:\\repo', 2], ['B', 6], ['/home/a/My App', 3]])).toEqual(new Map([['A', 5], ['B', 6]]))
 })
 
 /** Property: nextSessions names the dropped sessions that have no time (a list of an older version), which are cleared at once. */
@@ -413,7 +415,20 @@ test('an ended row is stored without the fields only a live row uses; a live row
   expect(storedRow(live)).toEqual(live)
   const ended = { ...live, status: 'completed' as const, endedAt: 5 }
   const slim = storedRow(ended)
-  expect(slim).toEqual({ id: 'a1', description: 'Parser #T1', type: 'engineer', status: 'completed', startedAt: 1, toolCalls: 3, brief: '', claims: ['#t1'], tokens: 9, endedAt: 5 })
+  expect(slim).toEqual({ id: 'a1', description: 'Parser #T1', type: 'engineer', status: 'completed', startedAt: 1, toolCalls: 3, brief: 'work on #t1', claims: ['#t1'], tokens: 9, endedAt: 5 })
   // What the store reads back is a valid row.
   expect(readKeptAgents([slim])).toEqual([slim])
+})
+
+test('an ended row keeps its brief, cut to STORED_BRIEF with the IDs from the cut-off part, so a resumed agent still links its tickets', () => {
+  const ended = { id: 'a1', description: 'Run tests', type: 'engineer', status: 'completed' as const, startedAt: 1, endedAt: 5, toolCalls: 1, brief: `${'x '.repeat(600)}see #t2` }
+  const slim = storedRow(ended)
+  expect(slim.brief).toBe(storedBrief(ended.brief))
+  expect(slim.brief.length).toBeLessThanOrEqual(STORED_BRIEF)
+  expect(slim.brief).toContain('#t2')
+})
+
+test('storedSessionIds takes no shared key for a session: reserved:<repo root> and archive-wrote:<path> are not session IDs', () => {
+  const ids = storedSessionIds(['reserved:/repo', 'archive-wrote:/repo/.claude_todo/archive/TODO.md', 'reserved:C:\\repo', 'agents:abc-1', 'reserved:abc-2', 'archive-wrote:a/b', 'agents:' + 'x'.repeat(129), 'presence:ab.c'])
+  expect([...ids].sort()).toEqual(['abc-1', 'abc-2'])
 })

@@ -16,30 +16,30 @@ text{font-family:"Instrument Sans","Helvetica Neue",Arial,sans-serif;font-varian
 </style>
 <rect width="720" height="136" rx="12" fill="#07080F"/>
 <line x1="50" y1="10" x2="50" y2="108" stroke="rgba(255,255,255,.08)"/>
-<text x="50" y="124" text-anchor="start" fill="rgba(255,255,255,.38)" font-size="11">14m 00s ago</text>
+<text x="50" y="124" text-anchor="start" fill="rgba(255,255,255,.38)" font-size="11">30m 00s ago</text>
 <line x1="351" y1="10" x2="351" y2="108" stroke="rgba(255,255,255,.08)"/>
-<text x="351" y="124" text-anchor="middle" fill="rgba(255,255,255,.38)" font-size="11">7m 00s ago</text>
+<text x="351" y="124" text-anchor="middle" fill="rgba(255,255,255,.38)" font-size="11">15m 00s ago</text>
 <line x1="652" y1="10" x2="652" y2="108" stroke="rgba(255,255,255,.08)"/>
 <text x="652" y="124" text-anchor="end" fill="rgba(255,255,255,.38)" font-size="11">Now</text>
 <g>
 <circle cx="28" cy="24" r="14" fill="#1E2233" stroke="rgba(255,255,255,.6)" stroke-width="1.2"/>
 <text x="28" y="27.9" text-anchor="middle" fill="rgba(255,255,255,.88)" font-size="11" font-weight="500">A1</text><circle cx="38.8" cy="34.8" r="4.5" fill="#3987e5" stroke="#07080F" stroke-width="2" class="c1k0"/>
-<rect x="265" y="22" width="387" height="4" rx="2" fill="url(#progress)"/>
+<rect x="471.4" y="22" width="180.60000000000002" height="4" rx="2" fill="url(#progress)"/>
 <circle cx="652" cy="24" r="4" fill="#8B5CF6" class="pulse"/>
 <circle cx="652" cy="24" r="3.5" fill="#8B5CF6"/>
 <text x="704" y="28" text-anchor="end" fill="rgba(255,255,255,.62)" font-size="12">9m 00s</text></g>
 <g>
 <circle cx="28" cy="54" r="14" fill="#1E2233" stroke="rgba(255,255,255,.6)" stroke-width="1.2"/>
 <text x="28" y="57.9" text-anchor="middle" fill="rgba(255,255,255,.88)" font-size="11" font-weight="500">A2</text><circle cx="38.8" cy="64.8" r="4.5" fill="#a05001" stroke="#07080F" stroke-width="2" class="c1k1"/>
-<rect x="394" y="52" width="258" height="4" rx="2" fill="url(#progress)"/>
+<rect x="531.6" y="52" width="120.39999999999998" height="4" rx="2" fill="url(#progress)"/>
 <circle cx="652" cy="54" r="4" fill="#8B5CF6" class="pulse"/>
 <circle cx="652" cy="54" r="3.5" fill="#8B5CF6"/>
 <text x="704" y="58" text-anchor="end" fill="rgba(255,255,255,.62)" font-size="12">6m 00s</text></g>
 <g opacity=".55">
 <circle cx="28" cy="84" r="14" fill="#1E2233" stroke="rgba(255,255,255,.6)" stroke-width="1.2"/>
 <text x="28" y="87.8" text-anchor="middle" fill="rgba(255,255,255,.88)" font-size="11" font-weight="500">A3</text>
-<rect x="50" y="82" width="387.00000000000006" height="4" rx="2" fill="rgba(255,255,255,.22)"/>
-<path d="M 442.00000000000006 84 l 2.4 2.4 l 4.6 -5" fill="none" stroke="#FFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="371.06666666666666" y="82" width="180.60000000000008" height="4" rx="2" fill="rgba(255,255,255,.22)"/>
+<path d="M 556.6666666666667 84 l 2.4 2.4 l 4.6 -5" fill="none" stroke="#FFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="704" y="88" text-anchor="end" fill="rgba(255,255,255,.62)" font-size="12">9m 00s</text></g></svg>
 <svg x="0" y="148" xmlns="http://www.w3.org/2000/svg" width="720" height="105" viewBox="0 0 720 105" role="img" aria-label="O, Orchestrator: Running, Harden the parser against bad input">
 <defs><linearGradient id="progress" x1="0" x2="1"><stop offset="0.7" stop-color="#8B5CF6"/><stop offset="1" stop-color="#C084FC"/></linearGradient></defs>

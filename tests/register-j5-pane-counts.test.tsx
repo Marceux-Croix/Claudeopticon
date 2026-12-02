@@ -27,6 +27,13 @@ function j5Rig(on: On, files: Record<string, string>, opts: { agents?: () => Lis
   const names = (dir: string) => Object.keys(files).filter(path => path.startsWith(`${dir}/`) && !path.slice(dir.length + 1).includes('/')).map(path => path.slice(dir.length + 1))
   on('process.run', (_$, e) => {
     const argv = (e as unknown as { argv: string[] }).argv
+    // A move of a file the fake holds (the categories file is written through a temporary name and moved).
+    if (argv[0] === 'mv' && argv[1] === '-f' && files[argv[2]!] !== undefined) {
+      files[argv[3]!] = files[argv[2]!]!
+      delete files[argv[2]!]
+    
+      return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
+    }
     const out = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '' } }) as never
     if (argv[0] === 'printenv') {
       return argv[1] === 'HOME' ? out('/home/a\n') : ({ value: { exitCode: 1, stdout: '', stderr: '' } } as never)

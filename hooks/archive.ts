@@ -6,10 +6,12 @@ import { isTodoFileName, todoKind } from './todo-file-names'
 import { addToArchive, ARCHIVE_AFTER_MS, archiveName, blockFinder, blocksLeft, blocksStandAsItems, closedBlocks, recordAfterRollback, removeBlocks } from './archive-blocks'
 import type { ClosedBlock } from './archive-blocks'
 import { clock } from './card-format'
+import { elapsedSince } from './clock-elapsed'
 import { endsInExample } from './example-end'
 import { readKeptBlocks, readKeptWrote } from './kept-records'
 import { normalize } from './normalize'
 import { normPath, samePath } from './path-forms'
+import { utf8Length } from './utf8-check'
 import { tryWriteLock } from './write-lock'
 import { archiveDirOf, archiveEntryName } from './archive-folder'
 import { centralFolder } from './consolidate-gates'
@@ -59,6 +61,9 @@ export async function isArchiveFile($: EngineInterface, path: string): Promise<b
 /** The first time a closed block was seen closed, by file and text: the debounce. */
 const closedAt = new Map<string, number>()
 
+/** The most bytes the mod writes to one archive file: the engine's 4 MiB read and write limit, less a margin. */
+const ARCHIVE_MAX_BYTES = 4 * 1024 * 1024 - 64 * 1024
+
 /**
  * Moves the closed tickets of every trusted top-level todo file to `archive/<same name>`, under the
  * heading each had. For each file: read it; read the archive; write the archive; read it back and
@@ -101,9 +106,11 @@ async function archivePass($: EngineInterface): Promise<boolean> {
     const ready = closedBlocks(text, todoKind(file.name)).filter(block => {
       const sign = `${path}\0${block.lines.join('\n')}`
       seen.add(sign)
-      closedAt.set(sign, closedAt.get(sign) ?? time)
+      // A clock set back restarts the wait from the new time, so the move is never frozen for the length of the set-back.
+      const since = elapsedSince(closedAt.get(sign) ?? time, time)
+      closedAt.set(sign, since.from)
 
-      return time - closedAt.get(sign)! >= ARCHIVE_AFTER_MS
+      return since.ms >= ARCHIVE_AFTER_MS
     })
     // One file that fails leaves itself as it is; the others go on.
     // A move that throws is told once per file, then retried at each scan (the cause may clear).
@@ -317,6 +324,12 @@ async function moveBlocks($: EngineInterface, file: TodoFile, path: string, text
     return false
   }
   let isWritten = false
+  // The engine rejects a write over 4 MiB, and a file that large cannot be read back: the move waits, and the user is told once.
+  if (next !== before && utf8Length(next) > ARCHIVE_MAX_BYTES) {
+    toldOnce(`${target}\0full`, () => showToast($, `Not archived: ${target} is full (it would pass ${ARCHIVE_MAX_BYTES / 1024} KiB). The tickets stay in ${path}. Rename ${target} to start a new archive file.`))
+
+    return false
+  }
   if (next !== before) {
     // The checks, then the record stored, then the read and compare as the last call before the write.
     // Stored before the archive is written: a crash or reload after the write still finds the record.

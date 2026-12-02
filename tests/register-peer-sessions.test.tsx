@@ -15,6 +15,8 @@ const PROGRESS = 'mcp__claudeopticon__report_progress'
 /** The prompts the mod submitted, as the engine saw them. */
 const submitted: string[] = []
 let edit = (text: string) => text
+/** The store keys whose reads are refused. */
+const failKeys = new Set<string>()
 const todo = { text: '- [ ] #T1 Ship the parser\n- [ ] #T2 Review the copy', mtime: 1 }
 const setTodo = (text: string) => {
   todo.text = text
@@ -23,11 +25,12 @@ const setTodo = (text: string) => {
 
 function setup($: Dollar, on: On) {
   edit = text => text
+  failKeys.clear()
   submitted.length = 0
   setTodo('- [ ] #T1 Ship the parser\n- [ ] #T2 Review the copy')
   const clock = mock.clock(on)
   const store = new Map<string, unknown>()
-  on('store.get', (_$, e) => ({ value: store.get(e.key) }) as never)
+  on('store.get', (_$, e) => (failKeys.has(e.key) ? ({ deny: 'store down' } as never) : ({ value: store.get(e.key) } as never)))
   on('store.set', (_$, e) => {
     store.set(e.key, e.value)
 
@@ -365,6 +368,26 @@ test('release drops an own claim (report_progress items) as well', async ($, on)
   expect((store.get('presence:sess-1') as Mine).tickets).toEqual([ticketOf(undefined as never, '#t2')])
 })
 
+test('report_progress says when a release or a claim names no open ticket, and keeps "Noted." for one that did', async ($, on) => {
+  const { clock } = setup($, on)
+  setTodo('- [~] #T1 Ship the parser\n- [~] #T2 Review the copy')
+  await open($)
+  await $.prompt.submit({ text: 'go' } as never)
+  await $.tool.call({ tool: PROGRESS, done: 0, total: 1, items: ['#T1'] } as never)
+  await run(clock, 6)
+  const reply = async (input: Record<string, unknown>) => String(((await $.tool.call({ tool: PROGRESS, done: 0, total: 1, ...input } as never)) as { result?: unknown }).result)
+  expect(await reply({ release: ['#T9ZZZ'] })).toContain('Not released')
+  expect(await reply({ release: ['#T9ZZZ'] })).toContain('#T9ZZZ')
+  expect(await reply({ items: ['#T8YYY'] })).toContain('Not claimed')
+  // A ref that names a ticket is a plain "Noted.".
+  expect(await reply({ release: ['#T1'] })).toBe('Noted.')
+  expect(await reply({ items: ['#T2'] })).toBe('Noted.')
+  // A mixed release names only the ref that matched nothing.
+  const mixed = await reply({ release: ['#T2', '#T9ZZZ'] })
+  expect(mixed).toContain('#T9ZZZ')
+  expect(mixed).not.toContain('#T2')
+})
+
 test('an approved move_ticket to queued by the main conversation plans the ticket; a refused one does not', async ($, on) => {
   const { clock, store } = setup($, on)
   let answer = 'Keep it where it is'
@@ -505,4 +528,51 @@ test('a ticket a peer agent holds is tagged on a narrow three-column board, and 
   const held = svgs.find(svg => (svg.props?.source ?? '').includes('#T1 Ship'))
   expect(held?.props?.source).toContain('Peer owned: Fix the board owns this')
   expect(held?.props?.isInteractive).toBeUndefined()
+})
+
+// ---------------------------------------------------------------- a peer record that does not read
+
+for (const [label, failing] of [
+  ['the first peer', ['presence:peer-a']],
+  ['the last peer', ['presence:peer-b']],
+  ['every peer', ['presence:peer-a', 'presence:peer-b']],
+] as const) {
+  test(`a peer record that does not read (${label}) keeps the claims of the last read: the Peer owned tag stays, and ends only with a record that reads`, { timeoutMs: 120_000 }, async ($, on) => {
+    const { clock, store } = setup($, on)
+    const ui = await open($)
+    await run(clock, 6)
+    const mine = store.get('presence:sess-1') as Mine
+    store.set('sessions-recent', [['peer-a', 1], ['peer-b', 1], ['sess-1', 1]])
+    const refresh = () => (store.get('presence:sess-1') as Mine).seenAt
+    store.set('presence:peer-b', peerRecord(mine, { sessionId: 'peer-b', name: 'Other', tickets: [], seenAt: refresh() }))
+    store.set('presence:peer-a', peerRecord(mine, { seenAt: refresh() }))
+    await run(clock, 40)
+    expect((await cards(ui)).find(svg => svg.includes('#T1 Ship'))).toContain('Peer owned')
+    for (const key of failing) {
+      failKeys.add(key)
+    }
+    await run(clock, 40)
+    expect((await cards(ui)).find(svg => svg.includes('#T1 Ship'))).toContain('Peer owned')
+    // Reads work again and the peer's record no longer holds the ticket: the claim ends.
+    failKeys.clear()
+    store.set('presence:peer-a', peerRecord(mine, { tickets: [], seenAt: refresh() }))
+    await run(clock, 40)
+    expect((await cards(ui)).find(svg => svg.includes('#T1 Ship'))).not.toContain('Peer owned')
+  })
+}
+
+// ---------------------------------------------------------------- a session list that lost this session's note
+
+test('a session list that does not name this session is noted again within a peer step, and a list that names it is left as it is', { timeoutMs: 120_000 }, async ($, on) => {
+  const { clock, store } = setup($, on)
+  store.set('sessions-recent', [['peer-a', 1]])
+  await open($)
+  await run(clock, 40)
+  const names = (store.get('sessions-recent') as [string, number][]).map(entry => entry[0])
+  expect(names).toContain('sess-1')
+  expect(names).toContain('peer-a')
+  // A list that names this session is not written again by the peer step.
+  const list = store.get('sessions-recent')
+  await run(clock, 40)
+  expect(store.get('sessions-recent')).toBe(list)
 })

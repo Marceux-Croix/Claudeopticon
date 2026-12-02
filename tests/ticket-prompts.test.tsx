@@ -15,6 +15,10 @@ test('a send scope is short and the same for the same ticket', async () => {
   expect(sendScope('x'.repeat(5000)).length).toBeLessThanOrEqual(64)
 })
 
+test('two keys that differ only in an astral character have different send scopes', async () => {
+  expect(sendScope('a\u{1F600}')).not.toBe(sendScope('a\u{1F601}'))
+})
+
 // ---------------------------------------------------------------- 
 
 test('ticketSummary, which feeds the toasts, never ends in half a surrogate pair', () => {

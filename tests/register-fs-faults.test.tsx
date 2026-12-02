@@ -147,11 +147,12 @@ for (const [label, key, text, faults] of [
 }
 
 // Delete empty todos tells the user why when anything throws.
-// Three states: one todo file that will not read, another one, and every file. (A throwing folder list is absorbed by the existing mdFiles catch, so it is no failure state.)
+// Four states: one todo file that will not read, another one, every file, and a folder that will not list (a failed list is no empty folder: the press stops and says so).
 for (const [label, faults] of [
   ['file B will not read', { read: (p: string) => p.endsWith('/B.md') }],
   ['file A will not read', { read: (p: string) => p.endsWith('/A.md') }],
   ['every file will not read', { read: () => true }],
+  ['the todo folder will not list', { list: (p: string) => p === '/repo/.claude_todo' }],
 ] as const) {
   test(`Delete empty todos: ${label}`, async ($, on) => {
     mock.clock(on)
@@ -166,6 +167,8 @@ for (const [label, faults] of [
     isOn = true
     await ui.press({ key: 'todo-delete-empty' })
     expect(toasts.join(' | ')).toMatch(/Could not delete empty todos: \S/)
+    // Nothing was sent to the trash.
+    expect(files['/repo/.claude_todo/E.md']).toBe('')
   })
 }
 

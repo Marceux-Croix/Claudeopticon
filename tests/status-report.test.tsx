@@ -16,6 +16,8 @@ const base: StatusData = {
   options: { rules: true, foundIssues: false },
   scannedAt: Date.UTC(2026, 10, 18, 12, 0, 0),
   unread: ['m/.claude_todo/BAD.md'],
+  kept: { missing: [], failedReads: 0, lastError: undefined },
+  sessionFile: '/home/a/data/sessions/s1.json.',
 }
 
 test('the report states version, roots, folders, files with counts and kind, options, scan time and unread places', () => {
@@ -34,6 +36,8 @@ test('the report states version, roots, folders, files with counts and kind, opt
     '  rules: true',
     '  foundIssues: false',
     'Last scan: 2026-11-18T12:00:00.000Z',
+    'Kept state: loaded',
+    'Session file: /home/a/data/sessions/s1.json.',
     'Unread (1): m/.claude_todo/BAD.md',
   ])
 })
@@ -49,4 +53,11 @@ test('unknown values are named, and no unread place says none', () => {
 test('no file says none; the kind comes from the extension', () => {
   expect(statusReport({ ...base, files: [], emptyFiles: [] })).toContain('Todo files (0):\n  (none)')
   expect([fileKind('A.MD'), fileKind('a.html'), fileKind('a.txt')]).toEqual(['.md', '.html', 'other'])
+})
+
+test('the report names the groups that are not loaded, the failed reads and the last error; the session file line says when the store is used', () => {
+  const text = statusReport({ ...base, kept: { missing: ['rows', 'token total'], failedReads: 6, lastError: 'store read failed' }, sessionFile: 'not used: no plugin data folder; values are in the shared store.' })
+  expect(text).toContain('Kept state: not loaded (rows, token total; 6 failed reads in a row; last error: store read failed). Nothing new is saved for these until a read works.')
+  expect(text).toContain('Session file: not used: no plugin data folder; values are in the shared store.')
+  expect(text).not.toContain('Kept state: loaded')
 })

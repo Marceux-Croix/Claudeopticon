@@ -16,6 +16,15 @@ import { redraw } from './pane-redraw'
 import { S, layout } from './state'
 import { readUsage } from './token-burn'
 
+/**
+ * The time the pane draws at. The rows set it only before a refresh has read the clock (`clockMs` 0): a clock set back
+ * moves `clockMs` on purpose, and a row stamped by a clock that was ahead would keep the pane's time ahead until the
+ * row ages out.
+ */
+export function paneTime(clockMs: number, rows: readonly { startedAt: number; endedAt?: number }[]): number {
+  return clockMs > 0 ? clockMs : Math.max(clockMs, ...rows.map(row => row.endedAt ?? row.startedAt))
+}
+
 export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>, pane: string) {
   // A pane opened under an older title keeps it through a plugin reload: opening it again, just
   // after this draw, gives it the current one.
@@ -47,13 +56,13 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>, pan
   )) as typeof RawButton
   const Input = 'Input' in table ? table.Input : undefined
   const rows = S.agentRows
-  const time = Math.max(S.clockMs, ...rows.map(row => row.endedAt ?? row.startedAt))
+  const time = paneTime(S.clockMs, rows)
   if (pruneTickets() || prunePlannedTickets()) {
     saveAgents($)
   }
   // A pane drawn before the kept state is read (a plugin reload, with no session.start and no live
   // agent to tick a refresh) reads it now, and draws again once it has: the seeded token trace
-  // shows at once. A read that fails draws nothing more, so this cannot loop.
+  // shows at once. A read that fails draws nothing more, and waits before the next try (load-failures), so this cannot loop.
   if (!S.isAgentsLoaded || !S.isBurnLoaded) {
     void Promise.all([loadAgents($), readUsage($)]).then(() => redraw($)).catch(() => undefined)
   }

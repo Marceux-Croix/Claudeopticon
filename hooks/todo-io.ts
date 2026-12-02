@@ -5,9 +5,9 @@ import { isTodoFileName } from './todo-file-names'
 import { samePath } from './path-forms'
 import { readReason, reasonOf, TodoReadError } from './todo-read'
 import type { TodoRead } from './todo-read'
-import { TIMED_OUT } from './time-limit'
+import { base64Bytes, isValidUtf8 } from './utf8-check'
 import { archiveDirOf } from './archive-folder'
-import { fsBounded, realOf, runInTime } from './fs-bounds'
+import { fsBounded, realOf } from './fs-bounds'
 import { hasEntry, plainFileProblem, trustProblem } from './path-trust'
 import { S } from './state'
 
@@ -55,7 +55,29 @@ export async function readTodo($: EngineInterface, path: string): Promise<TodoRe
     return isThere ? { kind: 'failed', reason: reasonOf(error), error } : { kind: 'missing', error }
   }
 
-  return typeof text === 'string' ? { kind: 'ok', text } : { kind: 'failed', reason: 'the read gave no text' }
+  if (typeof text !== 'string') {
+    return { kind: 'failed', reason: 'the read gave no text' }
+  }
+  // The engine decodes UTF-8 leniently (a bad byte becomes U+FFFD), and a write would store that. A file that is no UTF-8 text is refused.
+  if (text.includes('\u0000')) {
+    return { kind: 'failed', reason: 'the file is not UTF-8 text (it holds NUL)' }
+  }
+  if (text.includes('\uFFFD')) {
+    // A real U+FFFD in a valid file reads on; a bad byte the engine replaced does not (the bytes are read again to tell).
+    let isUtf8 = false
+    try {
+      const bytes: unknown = await fsBounded($, () => $.fs.read(path, { as: 'bytes' }))
+      const decoded = typeof bytes === 'object' && bytes !== null && 'base64' in bytes ? base64Bytes(String(bytes.base64)) : undefined
+      isUtf8 = decoded !== undefined && isValidUtf8(decoded)
+    } catch {
+      isUtf8 = false
+    }
+    if (!isUtf8) {
+      return { kind: 'failed', reason: 'the file is not valid UTF-8' }
+    }
+  }
+
+  return { kind: 'ok', text }
 }
 
 /** The text of a todo file that must read: a failed or missing read is an error (the engine's own when it threw), never an empty file. */
@@ -98,9 +120,8 @@ async function placeProblem($: EngineInterface, path: string): Promise<string | 
  * write (`before`: a record or a mark stored; false stops the write). Then it reads the file and
  * compares it with `expected`, the text the caller computed `next` from, and writes `next` with no
  * await between that read and the write, so an edit made while any check or store call ran is never
- * written over. A missing file counts as `expected` '' only with `mayCreate`; then a write that fails
- * makes the folder (`mkdir -p`, no shell), checks the file's place again, and reads and compares again before it writes. A read that
- * fails is `unread`, never a change and never an empty file; a write that fails throws.
+ * written over. A missing file counts as `expected` '' only with `mayCreate`; the engine's write makes a
+ * missing folder itself. A read that fails is `unread`, never a change and never an empty file; a write that fails throws.
  */
 export async function writeIfUnchanged($: EngineInterface, path: string, expected: string, next: string, opts: { folder?: string; mayCreate?: boolean; before?: () => Promise<boolean> } = {}): Promise<WriteOutcome> {
   const isCreate = opts.mayCreate === true
@@ -116,40 +137,15 @@ export async function writeIfUnchanged($: EngineInterface, path: string, expecte
     return { kind: 'refused' }
   }
   // The read and compare: the last await before the write.
-  let read = await readTodo($, path)
-  let isSame = read.kind === 'ok' ? read.text === expected : read.kind === 'missing' && isCreate && expected === ''
+  const read = await readTodo($, path)
+  const isSame = read.kind === 'ok' ? read.text === expected : read.kind === 'missing' && isCreate && expected === ''
   if (read.kind === 'failed') {
     return { kind: 'unread', reason: read.reason }
   }
   if (!isSame) {
     return { kind: 'changed' }
   }
-  try {
-    await $.fs.write(path, next)
-  } catch (error) {
-    // Only a file that is not there may need its folder made; a check that fails counts as there.
-    if (!isCreate || (await fsBounded($, () => $.fs.exists(path)).catch(() => true))) {
-      throw error
-    }
-    const made = await runInTime($, ['mkdir', '-p', path.slice(0, path.lastIndexOf('/'))])
-    if (made === undefined || made === TIMED_OUT || made.exitCode !== 0) {
-      throw error
-    }
-    // The folder is new: its place is checked again, so a symlink made at its name meanwhile is never written through.
-    const madePlace = await placeProblem($, path)
-    if (madePlace !== undefined) {
-      return { kind: 'unsafe', reason: madePlace }
-    }
-    read = await readTodo($, path)
-    isSame = read.kind === 'ok' ? read.text === expected : read.kind === 'missing' && expected === ''
-    if (read.kind === 'failed') {
-      return { kind: 'unread', reason: read.reason }
-    }
-    if (!isSame) {
-      return { kind: 'changed' }
-    }
-    await $.fs.write(path, next)
-  }
+  await $.fs.write(path, next)
 
   return { kind: 'written' }
 }

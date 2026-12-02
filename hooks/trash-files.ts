@@ -10,6 +10,7 @@ import { boundedJob, fsBounded, noteTimedOut, realOf, runInTime } from './fs-bou
 import { hasEntry, isTrustedDir } from './path-trust'
 import { S } from './state'
 import { showToast } from './toasts'
+import { reasonOf } from './todo-read'
 import { writeIfUnchanged } from './todo-io'
 
 /**
@@ -84,9 +85,16 @@ async function readyArchive($: EngineInterface, path: string): Promise<string | 
     return (await isArchiveFile($, path)) ? undefined : 'it is not a plain .md or .html file (a symlink?)'
   }
   // Made only while still missing or empty: a file an archive move wrote meanwhile is never written over.
-  await writeIfUnchanged($, path, '', '', { mayCreate: true }).catch(() => undefined)
+  const put: unknown = await writeIfUnchanged($, path, '', '', { mayCreate: true }).catch((error: unknown) => error)
+  if (await isArchiveFile($, path)) {
+    return undefined
+  }
+  // The cause of the failed write goes into the reason: a refused write (permission, a full disk) is not told as a bare "could not be made".
+  const outcome = typeof put === 'object' && put !== null && 'kind' in put ? (put as { kind: string; reason?: string }) : undefined
+  const cause = outcome === undefined ? reasonOf(put) : outcome.reason
+  const detail = outcome?.kind === 'written' || cause === undefined || cause === '' ? '' : ` (${cause})`
 
-  return (await isArchiveFile($, path)) ? undefined : 'it could not be made'
+  return `it could not be made${detail}`
 }
 
 /** Opens the archive file in the OS default app, making it first when it is missing; a toast says so when that fails or the file is not safe to open. */
@@ -112,7 +120,7 @@ export async function openArchive($: EngineInterface): Promise<void> {
   // explorer.exe exits 1 even when it opened the file; any other command must exit 0.
   const isOk = result !== undefined && (result.exitCode === 0 || (argv[0] === 'explorer.exe' && result.exitCode === 1))
   if (!isOk) {
-    showToast($, `Could not open ${path}`)
+    showToast($, `Could not open ${path} (${result === undefined ? `\`${argv[0] ?? ''}\` did not start` : `\`${argv[0] ?? ''}\` exited ${result.exitCode}`})`)
   }
 }
 

@@ -14,6 +14,14 @@ test('the rules tell Claude to report a title when it works on tickets itself', 
   expect(RULES).toContain('report_progress` with `title`')
 })
 
+test('the rules name the required done and total in the report_progress calls they describe', () => {
+  const lines = RULES.split('\n').filter(line => line.includes('report_progress'))
+  expect(lines.length).toBeGreaterThanOrEqual(2)
+  for (const line of lines.filter(one => one.includes('`title`') || one.includes('`release`'))) {
+    expect(line).toContain('`done` and `total`')
+  }
+})
+
 test('the rules tell Claude to close finished work in the same turn', () => {
   expect(RULES).toContain('check it off (`- [x]`) in the same turn, before your final reply')
   expect(RULES).toContain('Never leave finished work open or in progress')

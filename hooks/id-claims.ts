@@ -3,10 +3,10 @@
 import type { EngineInterface } from 'claude-code'
 import { clock } from './card-format'
 import { NEXT_IDS_SHOWN, nextIdsLine } from './claude-notes'
-import { blockIds, blockOf, CLAIM_PRUNE_MS, CLAIM_SCAN, claimDirs, claimFrom, firstBlock, needsBlock, prunableClaims } from './id-blocks'
+import { blockIds, blockOf, parseClaim, CLAIM_PRUNE_MS, CLAIM_SCAN, claimDirs, claimFrom, firstBlock, needsBlock, prunableClaims } from './id-blocks'
 import type { HeldBlock } from './id-blocks'
 import { claimAcross, END_BLOCK } from './block-claim'
-import type { ClaimPort } from './block-claim'
+import type { ClaimEntry, ClaimPort } from './block-claim'
 import { gitWhereUp } from './git-file'
 import type { GitFs } from './git-file'
 import { lineHolding } from './numbering'
@@ -39,7 +39,7 @@ function gitFs($: EngineInterface): GitFs {
   return {
     exists: path => fsBounded($, () => $.fs.exists(path)).catch(() => undefined),
     kind: path => fsBounded($, () => $.fs.stat(path)).then(stat => stat.kind as string, () => undefined),
-    read: path => $.fs.read(path).catch(() => undefined),
+    read: path => fsBounded($, () => $.fs.read(path)).catch(() => undefined),
   }
 }
 
@@ -126,7 +126,7 @@ async function makeClaim($: EngineInterface, path: string): Promise<'made' | 'ta
  * block. `rmdir` (an empty folder only), else a .NET delete on Windows. A delete that fails is left
  * for the next time. The entries left, for the claim that follows.
  */
-async function pruneClaims($: EngineInterface, dir: string, entries: readonly ListEntry[], first: number, time: number): Promise<ListEntry[]> {
+async function pruneClaims<T extends ClaimEntry>($: EngineInterface, dir: string, entries: readonly T[], first: number, time: number): Promise<T[]> {
   if (claimsPrunedAt !== undefined && time - claimsPrunedAt < CLAIM_PRUNE_MS) {
     return [...entries]
   }
@@ -148,13 +148,38 @@ async function removeClaim($: EngineInterface, path: string): Promise<boolean> {
   return done !== TIMED_OUT && done?.exitCode === 0
 }
 
+/** A claim time that always counts as live: `now - LIVE_TIME` is negative, so below CLAIM_MS. */
+const LIVE_TIME = Number.MAX_SAFE_INTEGER
+
+/**
+ * The entries of a claim folder with each claim's own time. `fs.list` gives `mtimeMs` 0 for anything but
+ * a regular file, and a POSIX claim is a directory, so its time comes from `fs.stat`. A claim that is a
+ * file (Windows) keeps the listed time. A stat that fails counts the claim as live, never as stale; one
+ * that fails because the entry is gone (`exists` says so) drops the entry. Names that are not claims
+ * are kept as they are: nothing reads their time.
+ */
+async function claimTimes($: EngineInterface, dir: string, entries: readonly ListEntry[]): Promise<ClaimEntry[]> {
+  const timed = await Promise.all(entries.map(async (entry): Promise<ClaimEntry | undefined> => {
+    if (entry.kind === 'file' || parseClaim(entry.name) === undefined) {
+      return { name: entry.name, mtimeMs: entry.mtimeMs }
+    }
+    const path = `${dir}/${entry.name}`
+    try {
+      return { name: entry.name, mtimeMs: (await fsBounded($, () => $.fs.stat(path))).mtimeMs }
+    } catch {
+      const there = await fsBounded($, () => $.fs.exists(path)).catch(() => true)
+
+      return there ? { name: entry.name, mtimeMs: LIVE_TIME } : undefined
+    }
+  }))
+
+  return timed.filter((entry): entry is ClaimEntry => entry !== undefined)
+}
+
 /** The file calls of a block claim (`claimAcross`), through the engine. A presence check that fails counts as there. */
-function claimPort($: EngineInterface): ClaimPort {
+export function claimPort($: EngineInterface): ClaimPort {
   return {
-    list: dir => fsBounded($, () => $.fs.list(dir)).then(
-      entries => entries.map(entry => ({ name: entry.name, mtimeMs: entry.mtimeMs })),
-      () => undefined,
-    ),
+    list: dir => fsBounded($, () => $.fs.list(dir)).then(entries => claimTimes($, dir, entries), () => undefined),
     exists: path => fsBounded($, () => $.fs.exists(path)).catch(() => true),
     make: path => makeClaim($, path),
     remove: path => removeClaim($, path),
@@ -191,7 +216,7 @@ async function claimBlock($: EngineInterface, from: number, first: number): Prom
     other = dir
     dir = dirs.fallback
   }
-  const listed = await fsBounded($, () => $.fs.list(dir)).catch(() => undefined)
+  const listed = await fsBounded($, () => $.fs.list(dir)).then(entries => claimTimes($, dir, entries), () => undefined)
   if (listed === undefined) {
     return `could not list ${dir}`
   }

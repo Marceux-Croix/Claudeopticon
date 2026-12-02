@@ -2,6 +2,7 @@
 
 import type { EngineInterface } from 'claude-code'
 import { clock } from './card-format'
+import { elapsedSince } from './clock-elapsed'
 import { numberedLine } from './claude-notes'
 import { insertIds, lineIds, NUMBER_AFTER_MS, NUMBER_MAX } from './numbering'
 import { RESERVE_MS } from './ticket-ids'
@@ -113,8 +114,10 @@ async function numberPass($: EngineInterface): Promise<boolean> {
         }
         const sign = `${path}\0${line}`
         seen.add(sign)
-        unnumberedAt.set(sign, unnumberedAt.get(sign) ?? time)
-        if (time - unnumberedAt.get(sign)! >= NUMBER_AFTER_MS) {
+        // A clock set back restarts the wait from the new time, so numbering is never frozen for the length of the set-back.
+        const since = elapsedSince(unnumberedAt.get(sign) ?? time, time)
+        unnumberedAt.set(sign, since.from)
+        if (since.ms >= NUMBER_AFTER_MS) {
           at.push(index)
         }
       })

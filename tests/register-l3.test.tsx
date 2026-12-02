@@ -485,31 +485,26 @@ test('L3R3-8b a line added above the ticket, then Start on the unique #T2: writt
 })
 
 /**
- * Property: the write never goes through a folder that `mkdir -p` found or made as a symlink:
- * the place is checked again after the mkdir (L3R3-4).
+ * Property: the mod makes no folder for a todo write, so none can appear as a symlink that the write goes through:
+ * the engine's write makes a missing folder itself, and a write that fails is not followed by a `mkdir -p` and a second write.
  */
-test('L3R3-4 archive/ made by the write fallback as a symlink is not written through', { timeoutMs: 60_000 } as never, async ($, on) => {
+test('L3R3-4 a failed write into a missing archive folder makes no folder and writes nowhere else', { timeoutMs: 60_000 } as never, async ($, on) => {
   const clock = mock.clock(on)
   const live = '/repo/.claude_todo/TODO.md'
   const archive = '/repo/.claude_todo/archive/TODO.md'
   const files: Record<string, string> = { [live]: '## Core\n- [x] #T1 Done parser\n- [ ] #T2 Open' }
-  const links: Record<string, string> = {}
-  let isMade = false
+  const mkdirs: string[] = []
   repoWith(on, files, {
     hasNearest: true,
-    links,
     listed: ['.claude_todo/TODO.md'],
     fault: path => {
-      if (path === archive && !isMade) {
+      if (path === archive) {
         throw new Error('ENOENT: no such folder')
       }
     },
     hang: argv => {
-      if (argv[0] === 'mkdir' && argv.includes('/repo/.claude_todo/archive')) {
-        isMade = true
-        // The folder appears, as a symlink to a place outside the repo.
-        links['/repo/.claude_todo/archive'] = '/elsewhere/archive'
-        files['/repo/.claude_todo/archive/.keep'] = ''
+      if (argv[0] === 'mkdir') {
+        mkdirs.push(argv.join(' '))
       }
 
       return false
@@ -519,8 +514,9 @@ test('L3R3-4 archive/ made by the write fallback as a symlink is not written thr
   for (let i = 0; i < 6; i += 1) {
     await clock.advance(3000).catch(() => undefined)
   }
-  expect(isMade).toBe(true)
+  expect(mkdirs.filter(one => !one.includes('id-claims'))).toEqual([])
   expect(files[archive]).toBeUndefined()
+  expect(files['/repo/.claude_todo/archive/.keep']).toBeUndefined()
   expect(files[live]).toBe('## Core\n- [x] #T1 Done parser\n- [ ] #T2 Open')
 })
 

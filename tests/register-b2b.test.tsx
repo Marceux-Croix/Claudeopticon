@@ -268,6 +268,24 @@ import { parseTodo } from '../hooks/todo-markdown'
     expect(files[archive]).toBe('- [x] #T3 Done, after #T1')
   })
 
+  /** Property: the reference fixes a press could not finish are in the store, so a reload does not lose them. */
+  test('a failed archive reference fix is stored until it is made', async ($, on) => {
+    mock.clock(on)
+    const archive = '/repo/.claude_todo/archive/TODO.md'
+    const files: Record<string, string> = { '/repo/.claude_todo/TODO.md': '- [ ] #T1 Fix the parser\n- [ ] #T2 Fix the parser', [archive]: '- [x] #T3 Done, after #T2' }
+    const links: Record<string, string> = { [archive]: '/elsewhere/TODO.md' }
+    repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md', '.claude_todo/archive/TODO.md'], links, store: false })
+    const kept = memStore(on, {})
+    const ui = await open($)
+    await ui.press({ key: 'todo-delete-dup-tickets' })
+    const refs = () => (kept.get('told-notes:sess-1') as { refs?: Record<string, string> } | undefined)?.refs
+    expect(Object.values(refs() ?? {})).toEqual(['T1'])
+    delete links[archive]
+    await ui.press({ key: 'todo-delete-dup-tickets' })
+    expect(files[archive]).toBe('- [x] #T3 Done, after #T1')
+    expect(refs()).toEqual({})
+  })
+
   /** Property: numbering reads the disk's IDs once per pass, so the reads of one file do not grow with the number of files that need numbers. */
   test('numbering reads each todo file a bounded number of times however many files need numbers', async ($, on) => {
     const clock = mock.clock(on)

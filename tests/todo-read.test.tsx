@@ -36,7 +36,8 @@ test('the read-layer scan finds every read outside readTodo, and only the allowe
   // At the limit of the scanned range: the last line of a file, with spaces in the call, caught into undefined.
   expect(unroutedReads({ 'todo-cards.ts': 'export async function f(fs) {\nreturn fs.read (p).catch(( ) => undefined)' })).toEqual(['todo-cards.ts:2: a failed read caught into an empty value outside readTodo (in f)'])
   // Inside the excluded population: an allowed line moved into another function, or a copy of the layer's line elsewhere.
-  const moved = ALLOWED[0]!
+  // An allowed read that catches its failure into an empty value: moved elsewhere, it is named as such.
+  const moved = ALLOWED.find(one => one.line.includes('.catch(() =>'))!
   expect(unroutedReads({ [moved.file]: `async function scanOnce() {\n  ${moved.line}\n}` })).toEqual([`${moved.file}:2: a failed read caught into an empty value outside readTodo (in scanOnce)`])
   expect(unroutedReads({ 'repo-folders.ts': LAYER_SRC })).toEqual(['repo-folders.ts:2: a read outside readTodo (in readTodo)'])
   // A read that does not swallow, but skips the layer, is found too.

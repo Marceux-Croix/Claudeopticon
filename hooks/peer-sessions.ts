@@ -216,8 +216,10 @@ export function peerIds(sessionList: unknown, me: string): string[] {
   return ids.slice(-MAX_PEERS)
 }
 
-/** What a peer's claim on a ticket carries to the board: the holder's name and when its record was last refreshed. */
-/** `isPlanned`: only the peer's planned list names the ticket; a ticket it or its agents hold is not planned. */
+/**
+ * What a peer's claim on a ticket carries to the board: the holder's name and when its record was last refreshed.
+ * `isPlanned`: only the peer's planned list names the ticket; a ticket it or its agents hold is not planned.
+ */
 export type PeerClaim = { name?: string; seenAt: number; isPlanned?: true }
 
 /**

@@ -33,6 +33,10 @@ type H2Opts = {
   fault?: (path: string, text: string) => void
   readHook?: (path: string) => void
   now?: () => number
+  /** `fs.stat` of a claim entry fails with this error text (the entry is still listed and still there). */
+  claimStatFails?: string
+  /** The claim `mkdir` (no -p) never answers. */
+  mkdirHangs?: boolean
 }
 
 /**
@@ -61,6 +65,9 @@ function h2Repo(on: OnApi, files: Record<string, string>, opts: H2Opts) {
       }
       const path = argv[argv.length - 1]!
       opts.beforeClaim?.(path)
+      if (opts.mkdirHangs === true) {
+        return new Promise(() => undefined) as never
+      }
       if (opts.mkdirFails === 'claim' || claims.has(path)) {
         return out('', 1)
       }
@@ -81,12 +88,15 @@ function h2Repo(on: OnApi, files: Record<string, string>, opts: H2Opts) {
     if (e.path.startsWith('/home/a/.claude')) {
       throw new Error('ENOENT')
     }
+    if (opts.claimStatFails !== undefined && claims.has(e.path)) {
+      throw new Error(opts.claimStatFails)
+    }
 
-    return { value: { kind: e.path in files ? 'file' : 'dir', size: 0, mtimeMs: 1, isLink: false, realPath: inside(e.path) ? e.path : !e.path.includes('.claude_todo') && !e.path.includes('.git') ? R : `${R}/.claude_todo` } } as never
+    return { value: { kind: e.path in files ? 'file' : 'dir', size: 0, mtimeMs: claims.get(e.path) ?? 1, isLink: false, realPath: inside(e.path) ? e.path : !e.path.includes('.claude_todo') && !e.path.includes('.git') ? R : `${R}/.claude_todo` } } as never
   })
   on('fs.list', (_$, e) => {
     if (e.path === CLAIMS) {
-      return { value: [...claims].map(([path, mtimeMs]) => ({ name: path.slice(CLAIMS.length + 1), kind: 'dir', size: 0, mtimeMs, isLink: false })) } as never
+      return { value: [...claims].map(([path]) => ({ name: path.slice(CLAIMS.length + 1), kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) } as never
     }
     const dir = inside(e.path) ? e.path : `${R}/.claude_todo`
 
@@ -483,5 +493,91 @@ test('every todo read fails: no todo file is written, no ID is named, no file co
   expect(prompt.line()).toBeUndefined()
   expect(await ui.find({ key: 'todo-delete-empty' })).toBeUndefined()
   expect(fake.writes.filter(path => path.endsWith('.md') && !path.endsWith('/archive/TODO.md'))).toEqual([])
+})
+
+// ---------------------------------------------------------------- claim times
+// Property: a claim's age comes from `fs.stat` (the engine lists a directory with mtimeMs 0), so a claim made
+// a second ago is live, an old one is taken over, and a claim whose stat fails is never read as old.
+
+/** A repo whose clock is past CLAIM_MS (an `mtimeMs` of 0 then looks 4 hours old), and the prompt line of one offer. */
+async function claimTimeOffer($: TestApi, on: OnApi, madeAgo: number, opts: Partial<H2Opts> = {}) {
+  const now = CLAIM_MS * 3
+  on('clock.now', () => ({ value: now }) as never)
+  on('clock.every', () => ({ value: { cancel: () => undefined } }) as never)
+  on('clock.after', () => ({ value: { cancel: () => undefined } }) as never)
+  const claims = new Map<string, number>()
+  sharedStore(on, new Map())
+  h2Repo(on, { [T]: '- [ ] #T1 a' }, { listed: ['.claude_todo/TODO.md'], claims, ...opts })
+  const prompt = promptOf(on)
+  await open($)
+  claims.set(`${CLAIMS}/0`, now - madeAgo)
+  await $.prompt.submit({ text: 'go' } as never)
+
+  return { claims, ids: offered(prompt.line()) }
+}
+
+test('a claim made a second ago is live although the list gives its directory mtimeMs 0', async ($, on) => {
+  const { claims, ids } = await claimTimeOffer($, on, 1000)
+  expect(ids).toEqual(blockIds([], 1, 3).map(id => id.toLowerCase()))
+  expect(claims.has(`${CLAIMS}/0.1`)).toBe(false)
+  expect(claims.has(`${CLAIMS}/1`)).toBe(true)
+})
+
+test('a claim older than CLAIM_MS by its stat time is taken over as the next generation', async ($, on) => {
+  const { claims, ids } = await claimTimeOffer($, on, CLAIM_MS + 1000)
+  expect(ids).toEqual(['t0002', 't0003', 't0004'])
+  expect(claims.has(`${CLAIMS}/0.1`)).toBe(true)
+})
+
+test('a claim whose stat fails counts as live: the block is passed over', async ($, on) => {
+  const { claims, ids } = await claimTimeOffer($, on, CLAIM_MS + 1000, { claimStatFails: 'EIO' })
+  expect(ids).toEqual(blockIds([], 1, 3).map(id => id.toLowerCase()))
+  expect(claims.has(`${CLAIMS}/0.1`)).toBe(false)
+})
+
+// ---------------------------------------------------------------- numbering after a clock set back
+// Property: a line left without an ID is numbered one wait after the clock was set back, not after the length of the set-back.
+
+test('a clock set back an hour after a line was first seen unnumbered does not freeze its numbering', async ($, on) => {
+  // A clock the test moves by hand; each press of the command is one scan.
+  let now = 10_000_000_000
+  on('clock.now', () => ({ value: now }) as never)
+  on('clock.every', () => ({ value: { cancel: () => undefined } }) as never)
+  on('clock.after', () => ({ value: { cancel: () => undefined } }) as never)
+  sharedStore(on, new Map())
+  const files: Record<string, string> = { [T]: '- [ ] #T1 a\n- [ ] new one' }
+  h2Repo(on, files, { listed: ['.claude_todo/TODO.md'] })
+  const scan = () => $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
+  await scan()
+  now += 1000
+  await scan()
+  expect(files[T]).toBe('- [ ] #T1 a\n- [ ] new one')
+  now -= 3_600_000
+  await scan()
+  now += 6000
+  await scan()
+  await scan()
+  expect(/#T\w+ new one/.test(files[T]!)).toBe(true)
+})
+
+// ---------------------------------------------------------------- a claim that never answers
+// Property: a claim `mkdir` that never answers is a failed claim, never one made or taken: no block is held and no ID is offered.
+
+test('a claim mkdir that never answers gives no claim and no ID offer', async ($, on) => {
+  const clock = mock.clock(on)
+  sharedStore(on, new Map())
+  const claims = new Map<string, number>()
+  const toasts = toastsOf(on)
+  h2Repo(on, { [T]: '- [ ] #T1 a' }, { listed: ['.claude_todo/TODO.md'], claims, mkdirHangs: true })
+  const prompt = promptOf(on)
+  await open($)
+  const submitting = $.prompt.submit({ text: 'go' } as never)
+  for (let i = 0; i < 30; i += 1) {
+    await clock.advance(1000)
+  }
+  await submitting
+  expect(prompt.line()).toBeUndefined()
+  expect([...claims.keys()]).toEqual([])
+  expect(toasts.filter(one => one.includes('names no new ticket IDs')).length).toBe(1)
 })
 }

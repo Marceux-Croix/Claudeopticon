@@ -46,7 +46,24 @@ test('a finished agent left open is named once, with the stop to make', { timeou
   expect(contexts.filter(one => one.includes('is not stopped')).length).toBe(1)
 })
 
-test('an agent stopped before the time is up is not named', { timeoutMs: 60_000 }, async ($, on) => {
+for (const later of ['killed', 'running']) {
+  test(`a note queued for an agent that is ${later} before the next prompt is not told`, { timeoutMs: 60_000 }, async ($, on) => {
+    const { state, clock, contexts } = rig(on)
+    await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
+    await $.agent.spawn({ prompt: 'Work', description: 'Parser', subagentType: 'general-purpose' } as never)
+    state.listed = [{ ...state.listed[0]!, status: 'completed' }]
+    await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', agentId: 'a1' } as never).catch(() => undefined)
+    // The note is queued, but no prompt has told it yet.
+    await clock.advance(UNSTOPPED_MS + 10_000)
+    state.listed = [{ ...state.listed[0]!, status: later }]
+    // A minute holds one resync, which asks the agent list again when no agent is live.
+    await clock.advance(61_000)
+    await $.prompt.submit({ text: 'next' } as never)
+    expect(contexts.join('\n')).not.toContain('is not stopped')
+  })
+}
+
+test('an agent stopped before the time is up is not named',{ timeoutMs: 60_000 }, async ($, on) => {
   const { state, clock, contexts } = rig(on)
   await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
   await $.agent.spawn({ prompt: 'Work', description: 'Parser', subagentType: 'general-purpose' } as never)

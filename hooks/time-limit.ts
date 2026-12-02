@@ -13,7 +13,8 @@ export const TIMED_OUT = Symbol('timed out')
  * The value of `work`, or `TIMED_OUT` when it has not settled after `ms`. `after` is the
  * engine's timer (`$.clock.after`), so a test clock drives it. A call that never returns then no
  * longer holds the writer lock: the job goes on and the lock is freed. The call itself is not
- * stopped (the engine gives no way to); its late result is dropped.
+ * stopped here; its late result is dropped. A command is killed by the engine one second later (`runInTime`
+ * passes `timeoutMs`).
  */
 export function inTime<T>(work: Promise<T>, ms: number, after: (ms: number, fire: () => void) => unknown): Promise<T | typeof TIMED_OUT> {
   return new Promise((resolve, reject) => {

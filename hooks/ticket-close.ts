@@ -23,7 +23,9 @@ export function withNote(markdown: string, key: string, note: string, kind: Todo
     return undefined
   }
   const end = kind === 'html' ? line.lastIndexOf('</li>') : -1
-  lines[hit.at] = end >= 0 ? `${line.slice(0, end).trimEnd()} ${note}${line.slice(end)}` : `${line.trimEnd()} ${note}`
+  // A line that ends in CR keeps it after the note, so one line never turns from CRLF to LF.
+  const cr = end < 0 && line.endsWith('\r') ? '\r' : ''
+  lines[hit.at] = end >= 0 ? `${line.slice(0, end).trimEnd()} ${note}${line.slice(end)}` : `${line.slice(0, line.length - cr.length).trimEnd()} ${note}${cr}`
 
   return lines.join('\n')
 }

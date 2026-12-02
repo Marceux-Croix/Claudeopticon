@@ -32,24 +32,6 @@ export function copyLines(markdown: string): string[] {
 /** The line with every `#ID` taken out: two copies of one ticket compare equal after a renumbering. */
 export const stripIds = (line: string): string => line.replace(new RegExp(`#${ID_SRC}\\b`, 'g'), '#')
 
-/** The bodies (blank ends cut) of every `## From <heading>` section of a target file's text. */
-export function sectionBodies(text: string, heading: string): string[][] {
-  const lines = text.split(/\r?\n/)
-  const out: string[][] = []
-  lines.forEach((line, at) => {
-    if (line !== `## From ${heading}`) {
-      return
-    }
-    let end = at + 1
-    while (end < lines.length && !lines[end]!.startsWith('## From ')) {
-      end += 1
-    }
-    out.push(trimBlankLines(lines.slice(at + 1, end)))
-  })
-
-  return out
-}
-
 /**
  * Every possible body of a `## From <heading>` section: from each such heading to each later `## From `
  * line (or the end). A `## From` line the source itself held is copied into the section's body, so the

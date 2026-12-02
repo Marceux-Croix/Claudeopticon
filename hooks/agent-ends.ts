@@ -51,10 +51,14 @@ const INTERIM = /background work of its own still running|is waiting on its own 
  * waits on its own background work.
  */
 export function notifiedEnd(text: string): { id: string; status: AgentRowStatus; isInterim: boolean } | undefined {
-  const id = /<task-id>\s*([^<\s]+)\s*<\/task-id>/.exec(text)?.[1]
-  const word = (/<status>\s*([^<\s]+)\s*<\/status>/.exec(text)?.[1] ?? '').toLowerCase()
+  // The engine's own elements come before the agent's `<result>`: the result is the agent's text, and a tag or a phrase in it
+  // (a review that quotes this mod) never sets the task ID, the status or the interim mark.
+  const head = text.split('<result>', 1)[0]!
+  const id = /<task-id>\s*([^<\s]+)\s*<\/task-id>/.exec(head)?.[1]
+  const word = (/<status>\s*([^<\s]+)\s*<\/status>/.exec(head)?.[1] ?? '').toLowerCase()
+  const said = [/<summary>([\s\S]*?)<\/summary>/, /<note>([\s\S]*?)<\/note>/].map(tag => tag.exec(head)?.[1] ?? '').join('\n')
   // An own key only: `constructor` or `__proto__` in the text would give the row a function as its status.
   const status = Object.hasOwn(NOTIFIED_ENDS, word) ? NOTIFIED_ENDS[word] : undefined
 
-  return id === undefined || status === undefined ? undefined : { id, status, isInterim: status === 'completed' && INTERIM.test(text) }
+  return id === undefined || status === undefined ? undefined : { id, status, isInterim: status === 'completed' && INTERIM.test(said) }
 }

@@ -95,11 +95,11 @@ function i2Repo(on: OnApi, files: Record<string, string>, opts: I2Opts) {
     }
     const isFile = e.path in files || (opts.gitIsFile === true && e.path === `${R}/.git`)
 
-    return { value: { kind: isFile ? 'file' : 'dir', size: 0, mtimeMs: 1, isLink: false, realPath: inside(e.path) ? e.path : !e.path.includes('.claude_todo') && !e.path.includes('.git') ? R : near } } as never
+    return { value: { kind: isFile ? 'file' : 'dir', size: 0, mtimeMs: claims.get(e.path) ?? 1, isLink: false, realPath: inside(e.path) ? e.path : !e.path.includes('.claude_todo') && !e.path.includes('.git') ? R : near } } as never
   })
   on('fs.list', (_$, e) => {
     if (e.path.includes('id-claims')) {
-      return { value: [...claims].filter(([path]) => path.startsWith(`${e.path}/`)).map(([path, mtimeMs]) => ({ name: path.slice(e.path.length + 1), kind: 'dir', size: 0, mtimeMs, isLink: false })) } as never
+      return { value: [...claims].filter(([path]) => path.startsWith(`${e.path}/`)).map(([path]) => ({ name: path.slice(e.path.length + 1), kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) } as never
     }
     const dir = inside(e.path) ? e.path : near
 

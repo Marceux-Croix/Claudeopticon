@@ -2,8 +2,7 @@
 
 import type { AgentRow, TodoFile } from '../types'
 import { isEnded } from './agent-ends'
-import { colorSlots } from './agent-colors'
-import { AGENT_COLORS, ORCH, setColorSlots } from './agent-identity'
+import { ORCH } from './agent-identity'
 import type { AgentView, FileView, ItemStatus, ItemView, View } from './card-types'
 import { categoryOf } from './categories'
 import type { CategoryBook } from './categories'
@@ -50,8 +49,6 @@ const isPeerHeld = (peer: ItemView['peer']): boolean => peer !== undefined && pe
 /** What the pane draws, worked out once for the cards and the terminal alike. */
 export function buildView(list: readonly TodoFile[], rows: readonly AgentRow[], now: number, orch?: OrchestratorState, peers: ReadonlyMap<string, PeerClaim> = new Map()): View {
   const links = linkAgents(list, rows)
-  // Every card drawn from this view takes its agent colors from these slots.
-  setColorSlots(colorSlots(rows.map(row => ({ startedAt: row.startedAt, endedAt: row.endedAt, idleSince: row.idleSince, isEnded: isEnded(row.status) })), AGENT_COLORS.length))
   const itemOwners = new Map<string, number[]>()
   const fileOwners = new Map<string, number[]>()
   // Only a live agent owns a ticket: one that ended or went idle holds nothing, as the presence record a peer
@@ -314,7 +311,7 @@ export function itemChipId(item: ItemView): string | undefined {
  * The value of an item's ticket ID on the number line (`ticketValue`), which grows with each new ID;
  * undefined for an item with no `#T` ID.
  */
-export function itemIdValue(item: ItemView): number | undefined {
+function itemIdValue(item: ItemView): number | undefined {
   const key = item.localKey ?? item.key
 
   return key.startsWith('#') ? ticketValue(key.slice(1)) : undefined

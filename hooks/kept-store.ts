@@ -19,7 +19,8 @@ import { seedTrace, seriesKey } from './series-trace'
 import { isSaveDue, settledWrites, trackWrite } from './save-cadence'
 import { pruneSessions } from './session-roster'
 import { S, cutRowIds, loadedGroups, matchedAgents, orchTickets, saved } from './state'
-import { readKept, writeKept } from './session-file'
+import { readKept, SessionFileError, syncSessionFile, writeKept } from './session-file'
+import { isLoadDue, noteLoadFailed, noteLoadWhole } from './load-failures'
 import { showToast } from './toasts'
 
 async function agentsKey($: EngineInterface): Promise<string> {
@@ -61,9 +62,21 @@ export function loadAgents($: EngineInterface): Promise<void> {
   if (S.isAgentsLoaded) {
     return Promise.resolve()
   }
-  loading ??= readStores($).finally(() => {
-    loading = undefined
-  })
+  // A read that failed waits before it is tried again (backoff, as a failed save does): every render asks for the load.
+  if (loading === undefined && !isLoadDue('groups')) {
+    return Promise.reject(new Error('store read failed'))
+  }
+  loading ??= readStores($)
+    .then(
+      () => noteLoadWhole('groups'),
+      (error: unknown) => {
+        noteLoadFailed($, 'groups', error)
+        throw error
+      },
+    )
+    .finally(() => {
+      loading = undefined
+    })
 
   return loading
 }
@@ -202,14 +215,15 @@ function saveKey($: EngineInterface, name: string, prefix: string, stamp: unknow
           isSaveToastShown = false
         }
       },
-      () => {
+      (error: unknown) => {
         saved.delete(name)
         const failing = addFailure(saveFailures.get(name), nowSync(), SAVE_RETRY_MS, SAVE_RETRY_MAX_MS)
         saveFailures.set(name, failing)
         if (failing.count >= SAVE_FAILS_TOAST && !isSaveToastShown) {
           isSaveToastShown = true
           try {
-            showToast($, `Claudeopticon cannot save to the store: ${failing.count} writes in a row failed. The pane works, but a reload loses what this session saw.`)
+            // The words name the place that failed: the session file, or the store.
+            showToast($, `Claudeopticon cannot save to ${error instanceof SessionFileError ? 'the session file' : 'the store'}: ${failing.count} writes in a row failed. The pane works, but a reload loses what this session saw.`)
           } catch {
             // A toast that fails must not turn a failed write into an unhandled rejection.
           }
@@ -292,6 +306,8 @@ export function saveAgents($: EngineInterface, isFlush = false): void {
 
 /** Runs every save now, whatever the time since the last, and waits for the writes: a turn's end, the session's end. */
 export async function flushSaves($: EngineInterface): Promise<void> {
+  // A session ID that changed (after a /clear) has a file of its own: it is found here, so every group is written to it.
+  await syncSessionFile($).catch(() => undefined)
   saveAgents($, true)
   await settledWrites()
 }

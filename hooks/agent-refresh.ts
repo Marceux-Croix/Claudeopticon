@@ -21,8 +21,8 @@ import { bookKeep } from './category-sort'
 import { loadAgents } from './kept-store'
 import { CLOCK_MS } from './pane-constants'
 import { redraw } from './pane-redraw'
-import { noteEnds, noteUnstopped } from './pending-notes'
-import { dueUnstopped } from './unstopped-agents'
+import { dropUnstopped, noteEnds, noteUnstopped, pruneEndedNotes } from './pending-notes'
+import { dueUnstopped, markNamed } from './unstopped-agents'
 import { S, claimCheckedAt, cutRowIds, endedHere, loadedGroups, matchFailures, matchedAgents, namedAt, nudgedAgents, orchTickets, pendingTokens, pendingTools, seenTurns, sortTries, stepModels, waitingHere } from './state'
 import { showToast } from './toasts'
 import { readUsage } from './token-burn'
@@ -89,6 +89,12 @@ export async function refreshAgents($: EngineInterface, isForced = false): Promi
   await readUsage($).catch(() => undefined)
   // Bounded (-015): an agent list that never answers fails this refresh, which its caller counts, instead of holding every later tick.
   const listed = await failAfter($.agent.list(), RUN_LIMIT_MS, (ms, fire) => $.clock.after(ms, fire))
+  // A newer refresh started while this list was out: its rows are newer, and this older list must not overwrite them. A forced one (an agent's turn end, a stop) still applies.
+  if (seq !== refreshSeq && !isForced) {
+    return
+  }
+  // A stopped or resumed agent's "not stopped" note, queued earlier and not told yet, is taken back before it can be told.
+  dropUnstopped(listed, waitingHere)
   const rows = S.agentRows
   const known = new Map(rows.map(row => [row.id, row]))
   // The agents new in this refresh take places before a cut row returns, so a return never pushes out a live row.
@@ -176,7 +182,9 @@ export async function refreshAgents($: EngineInterface, isForced = false): Promi
   const next = [...known.values()]
   noteEnds(rows, next)
   // A finished agent left open is named to Claude once, after its dispatcher had its turn.
-  noteUnstopped(next, dueUnstopped(listed, waitingHere, time), time)
+  const due = dueUnstopped(listed, waitingHere, time)
+  // Named once the note is queued. An agent cut from the kept rows has no row to name: it is marked, or it would be due at every refresh.
+  markNamed([...noteUnstopped(next, due, time), ...due.filter(id => cutRowIds.has(id))])
   setRows(next)
   S.lastClock = time
   // Only the latest refresh to start sets the view time: one that read its time earlier can finish after a later one, and must not step the time back.
@@ -200,6 +208,7 @@ function pruneAgentState(): void {
   for (const held of [claimCheckedAt, matchedAgents, matchFailures, stepModels, nudgedAgents, pendingTokens, endedHere, waitingHere, slotPins]) {
     pruneTo(held, isAgent)
   }
+  pruneEndedNotes(isAgent)
   pruneTo(seenTurns, key => isTurnKept(key, isAgent))
   pruneTo(namedAt, key => orchTickets.has(key))
   pruneTo(sortTries, bookKeep())

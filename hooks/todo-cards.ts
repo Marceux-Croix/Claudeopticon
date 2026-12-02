@@ -24,6 +24,10 @@ const ITEMS_PER_CARD = 40
 const LINE_H = 18
 /** The lines of text a ticket card shows; `isTextOpen` shows all of it. */
 const TICKET_LINES = 4
+/** The most lines an item shows with its full text open: a text of any length stays a card the pane can draw. */
+const OPEN_LINES = 400
+/** A list card is closed once its parts pass this many characters, so the card stays under the pane's Svg limit. */
+const CARD_CHARS = 100_000
 const TICKET_PAD = 14
 
 /** The text a ticket card draws: the item's text, less the ID its chip shows. */
@@ -93,7 +97,7 @@ export function ticketSvg(item: ItemView, view: View, width: number, info: { id?
 <text x="${x + cw / 2}" y="${top + 1}" text-anchor="middle" fill="${SUB}" font-size="11" font-weight="500">${esc(label)}</text>`)
   }
   // Body
-  const lines = wrap(ticketText(item, info.id), w - pad * 2, 13, 400, info.isTextOpen === true ? Number.POSITIVE_INFINITY : TICKET_LINES)
+  const lines = wrap(ticketText(item, info.id), w - pad * 2, 13, 400, info.isTextOpen === true ? OPEN_LINES : TICKET_LINES)
   let y = top + 26
   const ink = item.status === 'completed' ? FAINT : LABEL
   const strike = item.status === 'completed' ? ' text-decoration="line-through"' : ''
@@ -207,7 +211,7 @@ export function listRowHeights(file: FileView, limit: number, isTextOpen = false
 export function listRowPx(item: ItemView, isTextOpen = false): number {
   const room = INNER - 24 - listDisks(item.owners.length).used * DISK_PX
 
-  return 34 + (wrap(item.text, room, 13, item.owners.length > 0 ? 500 : 400, isTextOpen ? Number.POSITIVE_INFINITY : MAX_LINES).length - 1) * LINE_H
+  return 34 + (wrap(item.text, room, 13, item.owners.length > 0 ? 500 : 400, isTextOpen ? OPEN_LINES : MAX_LINES).length - 1) * LINE_H
 }
 
 /**
@@ -268,7 +272,7 @@ export function fileCards(file: FileView, view: View, limit: number, isTextOpen 
   begin(true)
   shown.forEach((item, index) => {
     y += gaps.get(index) ?? 0
-    if (count === ITEMS_PER_CARD) {
+    if (count === ITEMS_PER_CARD || (count > 0 && parts.reduce((sum, part) => sum + part.length, 0) > CARD_CHARS)) {
       flush()
       first = index
       begin(false)
@@ -283,7 +287,7 @@ export function fileCards(file: FileView, view: View, limit: number, isTextOpen 
     const isMatch = item.owners.length > 0
     const weight = isMatch ? 500 : 400
     const room = INNER - 24 - listDisks(item.owners.length).used * DISK_PX
-    const lines = wrap(item.text, room, 13, weight, isTextOpen ? Number.POSITIVE_INFINITY : MAX_LINES)
+    const lines = wrap(item.text, room, 13, weight, isTextOpen ? OPEN_LINES : MAX_LINES)
     const extra = (lines.length - 1) * LINE_H
     if (isMatch) {
       parts.push(`<rect x="${PAD - 8}" y="${y - 17}" width="${INNER + 16}" height="${32 + extra}" rx="8" fill="${SUGGESTED}"/>`)

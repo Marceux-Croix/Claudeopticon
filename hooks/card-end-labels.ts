@@ -116,7 +116,7 @@ const ROW_STEP = 1
  * to the left). A px moved costs PER_SHIFT_PX, so a far column wins only over a place on a trace.
  */
 const SHIFTS = 3
-export const SHIFT_PX = 24
+const SHIFT_PX = 24
 const WIDE_STEP = 4
 /** The clear space wanted around a label's box, in px, past the 1.5 px halo; a trace inside it costs NEAR. */
 const CLEAR = 2
@@ -321,7 +321,7 @@ function greedyPlaces(choices: readonly Candidate[][], gap: number, isUp: boolea
  * Most label sets the joint search may try before it keeps the best set found so far: the
  * work of one draw is bounded in every state, so it stays a few tens of ms.
  */
-export const JOINT_TRIES = 100_000
+const JOINT_TRIES = 100_000
 
 /**
  * The places over the near columns, or over the whole width (`isWide`), with their total cost.

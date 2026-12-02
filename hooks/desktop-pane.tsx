@@ -5,8 +5,9 @@ import type { View } from './card-types'
 import { boardFiles } from './board-files'
 import type { DesktopKit } from './pane-kit'
 import { agentSvg, orchestratorSvg, timelineSvg } from './agent-cards'
-import { isEnded } from './agent-ends'
 import { setWidth } from './card-stage'
+import { drawable } from './svg-limit'
+import type { DrawnCard } from './svg-limit'
 import { altText, controlFree, keyText } from './card-text'
 import { filterNames } from './categories'
 import { heroCard } from './hero-card'
@@ -39,9 +40,12 @@ export function desktopPane($: EngineInterface, kit: DesktopKit, e: RenderInput<
   // No height is given: CELL_PX overestimates the cell, so the desktop scales each card down to the pane, and a
   // given height kept the box at the unscaled height with the image centered in it: a gap under each card, and columns of
   // different card heights starting at different tops. Without it the box takes the scaled image's own proportions.
-  const card = (key: string, drawn: { source: string; width: number; height: number; alt: string; isInteractive?: true }) => (
-    <Svg key={keyText(key)} source={drawn.source} alt={altText(drawn.alt)} width={drawn.width} {...(drawn.isInteractive === true ? { isInteractive: true } : {})} />
-  )
+  // A source over the engine's limit would blank the whole pane, so it is drawn as a short card that says why.
+  const card = (key: string, drawn: DrawnCard) => {
+    const shown = drawable(drawn)
+
+    return <Svg key={keyText(key)} source={shown.source} alt={altText(shown.alt)} width={shown.width} {...(shown.isInteractive === true ? { isInteractive: true } : {})} />
+  }
   const section = (key: string, title: string, detail: string, buttonLabel: string | undefined, toggle: () => void, extra: { key: string; label: string; onPress: () => void }[] = [], showDone?: { label: string; onPress: () => void }) => (
     <Box key={keyText(key)} flexDirection="row" justifyContent="space-between" alignItems="center" marginTop={1}>
       <Box flexDirection="row" gap={2}>

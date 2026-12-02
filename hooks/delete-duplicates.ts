@@ -13,7 +13,7 @@ import { S } from './state'
 import { showToast } from './toasts'
 import { mdFiles, readStrict, writeIfUnchanged } from './todo-io'
 import { scan } from './todo-scan'
-import { saveToldNotes } from './told-store'
+import { loadToldNotes, saveToldNotes } from './told-store'
 
 /**
  * Removes the identical tickets from the central target file (the first of each group stays) and
@@ -31,6 +31,8 @@ async function deleteDupTicketsLocked($: EngineInterface): Promise<void> {
   }
   S.isWorking = true
   try {
+    // The fixes an earlier press left (also before a reload) are read before the "nothing to do" check below.
+    await loadToldNotes($)
     const names = await mdFiles($, central, true)
     const target = await chooseTarget($, central, names.filter(name => !name.includes('/')))
     const path = `${central}/${target}`
@@ -51,9 +53,15 @@ async function deleteDupTicketsLocked($: EngineInterface): Promise<void> {
       return
     }
     let done = ''
+    const wasToFix = S.refsToFix
     if (result.removed.length > 0) {
+      // Kept before the target is written: a reload between that write and the archive fix must still find the map.
+      S.refsToFix = { ...S.refsToFix, ...result.map }
+      await saveToldNotes($)
       const put = await writeIfUnchanged($, path, text, result.text, { folder: central })
       if (put.kind !== 'written') {
+        S.refsToFix = wasToFix
+        await saveToldNotes($)
         showToast($, put.kind === 'changed' ? `Not changed, the file changed meanwhile: ${DIR}/${target}` : `Not changed: ${DIR}/${target} (${put.kind === 'unsafe' ? `not safe: ${put.reason}` : put.kind === 'unread' ? `could not be read: ${put.reason}` : 'not written'})`)
 
         return
@@ -91,6 +99,7 @@ async function deleteDupTicketsLocked($: EngineInterface): Promise<void> {
     }
     // A reference fix that failed is kept: the button stays, and the next press tries those files again.
     S.refsToFix = notFixed.length > 0 ? fixMap : {}
+    await saveToldNotes($)
     showToast($, `${done}${changed.length > 0 ? `${done === '' ? '' : ' '}References fixed in ${changed.join(', ')}.` : ''}${notFixed.length > 0 ? `${done === '' && changed.length === 0 ? '' : ' '}References not fixed in ${notFixed.join(', ')}.` : ''}`)
     // Bounded: a scan that does not end in time frees the writer lock; it goes on, and its late result still counts.
     await boundedJob($, scan($, true).catch(() => undefined))

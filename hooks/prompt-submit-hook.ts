@@ -6,7 +6,7 @@ import { hasLabel, labelNote } from './claude-notes'
 import { refreshAgents } from './agent-refresh'
 import { setRows } from './agent-rows'
 import { offerIds } from './id-claims'
-import { stillOpenLine } from './orchestrator-tickets'
+import { namedAtSnapshot, restoreNamedAt, stillOpenLine } from './orchestrator-tickets'
 import { redraw } from './pane-redraw'
 import { forgetTold, noteEnds, pendingNotes, queuedNotes, restoreTold, retractEnd } from './pending-notes'
 import { S, endedHere, waitingHere } from './state'
@@ -62,6 +62,8 @@ export async function onPromptSubmit($: EngineInterface, e: PromptSubmitInput, n
   let ran: Awaited<ReturnType<typeof next>>
   // The pane says "Working" only for a prompt that runs: a throw or a drop below this handler puts it back.
   const wasActive = S.orchestrator.isActive
+  // The still-open line stamps the tickets it names; a prompt that does not run puts the stamps back.
+  const namedBefore = namedAtSnapshot()
   try {
     const isLabeled = hasLabel(e.text)
     if (isLabeled) {
@@ -82,12 +84,14 @@ export async function onPromptSubmit($: EngineInterface, e: PromptSubmitInput, n
     ran = await next(notes.length === 0 ? e : { ...e, context: [...(e.context ?? []), ...notes] })
   } catch (error) {
     restoreTold(told)
+    restoreNamedAt(namedBefore)
     S.orchestrator = { ...S.orchestrator, isActive: wasActive }
     redraw($)
     throw error
   }
   if ((ran as { drop?: unknown } | undefined)?.drop !== undefined) {
     restoreTold(told)
+    restoreNamedAt(namedBefore)
     S.orchestrator = { ...S.orchestrator, isActive: wasActive }
     redraw($)
   } else if (told.renames.length + told.numbered.length + told.removed.length > 0) {

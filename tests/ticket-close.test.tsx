@@ -14,6 +14,21 @@ test('a Markdown line takes the note at its end; the other lines stay', () => {
   expect(withNote(file, '#t9', '(n)')).toBeUndefined()
 })
 
+test('a CRLF Markdown file keeps CRLF on the closed line and on the others', () => {
+  const file = '- [ ] a #T0001\r\n- [ ] b #T0002\r\n'
+  expect(withNote(file, '#t0001', '(closed)')).toBe('- [ ] a #T0001 (closed)\r\n- [ ] b #T0002\r\n')
+  // The last line of a file with no final newline, and one with trailing blanks before the CR.
+  expect(withNote('- [ ] a #T0001\r\n- [ ] b #T0002', '#t0002', '(closed)')).toBe('- [ ] a #T0001\r\n- [ ] b #T0002 (closed)')
+  expect(withNote('- [ ] a #T0001  \r\n', '#t0001', '(closed)')).toBe('- [ ] a #T0001 (closed)\r\n')
+  // An LF file is unchanged by the rule: no CR is added.
+  expect(withNote('- [ ] a #T0001\n- [ ] b #T0002\n', '#t0001', '(closed)')).toBe('- [ ] a #T0001 (closed)\n- [ ] b #T0002\n')
+})
+
+test('a CRLF HTML file keeps CRLF around the closed item', () => {
+  const file = '<ul>\r\n<li><input type="checkbox"> #T1 a</li>\r\n</ul>\r\n'
+  expect(withNote(file, '#t1', '(n)', 'html')).toBe('<ul>\r\n<li><input type="checkbox"> #T1 a (n)</li>\r\n</ul>\r\n')
+})
+
 test('an HTML item takes the note before its closing tag', () => {
   const file = '<ul>\n<li><input type="checkbox" checked> #T1 Review the copy</li>\n</ul>'
   expect(withNote(file, '#t1', '(n)', 'html')).toBe('<ul>\n<li><input type="checkbox" checked> #T1 Review the copy (n)</li>\n</ul>')

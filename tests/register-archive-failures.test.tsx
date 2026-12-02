@@ -113,6 +113,10 @@ function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: n
   on('fs.write', async (_$, e) => {
     const path = inside(abs(e.path)) ? abs(e.path) : `${R}/.claude_todo/${abs(e.path).split('/').pop()}`
     opts.log?.push(`write:${path}`)
+    // The engine rejects a write over 4 MiB.
+    if (new TextEncoder().encode(e.text as string).length > 4 * 1024 * 1024) {
+      throw new Error('a write over 4 MiB')
+    }
     if (opts.failWrite?.(path) === true) {
       throw new Error('EACCES')
     }
@@ -206,3 +210,82 @@ test('a failed archive write does not make the retry skip an equal ticket: both 
   expect(files[LIVE]).not.toContain('#T0005')
   expect((files[ARCHIVE] ?? '').split('#T0005 Water the plants').length - 1).toBe(2)
 })
+
+// ---------------------------------------------------------------- an archive file near the 4 MiB limit
+
+/**
+ * Property: a move that would take an archive file past the size the engine can read and write back is not tried:
+ * no write is made, the ticket stays in its file, and one toast names the archive as full.
+ */
+test('an archive file that the move would fill past the size limit is not written; one toast says it is full', async ($, on) => {
+  const clock = mock.clock(on)
+  const big = `## Core\n\n- [x] #T0000 ${'x'.repeat(4 * 1024 * 1024 - 60)}\n`
+  const files: Record<string, string> = { [LIVE]: '## Core\n- [x] #T0001 Done parser\n- [ ] #T0002 Open', [ARCHIVE]: big }
+  const log: string[] = []
+  const toasts: string[] = []
+  repoWith(on, files, { hasNearest: true, listed: LISTED, log, toasts })
+  await open($)
+  await settle(clock)
+  await settle(clock)
+  expect(log.filter(line => line === `write:${ARCHIVE}`)).toEqual([])
+  expect(files[ARCHIVE]).toBe(big)
+  expect(files[LIVE]).toContain('- [x] #T0001 Done parser')
+  expect(archiveToasts(toasts).filter(toast => toast.includes('is full')).length).toBe(1)
+  expect(toasts.filter(toast => toast.includes('Could not archive'))).toEqual([])
+})
+
+// ---------------------------------------------------------------- a clock set back
+
+/** Property: a closed ticket is archived one wait after the clock was set back, not after the length of the set-back. */
+test('a clock set back an hour after a closed ticket was first seen does not freeze its move', async ($, on) => {
+  // A clock the test moves by hand; each press of the command is one scan.
+  let now = 10_000_000_000
+  on('clock.now', () => ({ value: now }) as never)
+  on('clock.every', () => ({ value: { cancel: () => undefined } }) as never)
+  on('clock.after', () => ({ value: { cancel: () => undefined } }) as never)
+  const files: Record<string, string> = { [LIVE]: '## Core\n- [x] #T0001 Done parser\n- [ ] #T0002 Open', [ARCHIVE]: '## Core\n\n- [x] #T0000 Old\n' }
+  repoWith(on, files, { hasNearest: true, listed: LISTED })
+  const scan = () => $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
+  await scan()
+  // Seen, and not yet old enough to move.
+  now += 1000
+  await scan()
+  expect(files[LIVE]).toContain('#T0001')
+  now -= 3_600_000
+  await scan()
+  now += 6000
+  await scan()
+  await scan()
+  expect(files[LIVE]).not.toContain('#T0001')
+  expect(files[ARCHIVE]).toContain('#T0001 Done parser')
+})
+
+// ---------------------------------------------------------------- Show completed tells why it fails
+
+/** Property: when Show completed cannot make or open the archive file, the toast carries the cause the engine gave. */
+test('Show completed: a write that fails gives its cause in the toast, not a bare "could not be made"', async ($, on) => {
+  const clock = mock.clock(on)
+  const files: Record<string, string> = { [LIVE]: '- [ ] #T0002 Open' }
+  const toasts: string[] = []
+  repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'], toasts, failWrite: path => path === ARCHIVE })
+  const ui = await open($)
+  await clock.advance(3000)
+  await ui.press({ key: 'todo-show-completed' })
+  expect(toasts.filter(toast => toast.includes('Not opened') && toast.includes('could not be made (')).length).toBe(1)
+})
+
+for (const [label, exitCode, expected] of [
+  ['exits 2', 2, 'exited 2'],
+  ['exits 1', 1, 'exited 1'],
+] as const) {
+  test(`Show completed: an opener that ${label} says its exit code in the toast`, async ($, on) => {
+    const clock = mock.clock(on)
+    const files: Record<string, string> = { [LIVE]: '- [ ] #T0002 Open' }
+    const toasts: string[] = []
+    repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'], toasts, exits: { open: exitCode } })
+    const ui = await open($)
+    await clock.advance(3000)
+    await ui.press({ key: 'todo-show-completed' })
+    expect(toasts.filter(toast => toast.includes('Could not open') && toast.includes(expected)).length).toBe(1)
+  })
+}

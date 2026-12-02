@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.1.15
+
+A one-loop review of the whole mod (2026-12-01): 80 findings, 79 fixed with tests (a few in part) and 1 rejected.
+
+### Fixes
+
+- Two sessions in one repo no longer give out IDs from one block. The engine lists every folder with a modification time of 0, so each live ID claim read as stale and was taken over; a claim's age now comes from `fs.stat`, and a claim whose stat fails counts as live. The test fakes and `scripts/claim-race.ts` now model the engine's listing.
+- The cleanup of sessions that left the session list no longer deletes the keys every session shares, `reserved:<repo root>` and `archive-wrote:<path>`: a session ID is taken only from a key whose suffix has the shape of one (regression in 1.1.13). A drop queue that 1.1.13 or 1.1.14 wrote with repo roots in it clears no such key, and is written again without them.
+- A finished agent's stored row keeps its brief, cut to 600 characters, so its ticket links survive a reload (regression in 1.1.13).
+- The session file: a failed data-folder call is asked again, not taken as "no data folder" for the life of the session; a value the file holds is never moved back to the store after a failed write, so an older file value cannot win over a newer one (the save is tried again and told); a damaged file is kept as `<id>.json.bad` before it is replaced; a file that does not read three times in a row is given up with one toast; each write uses a temporary name of its own; the file follows the session ID after `/clear`; a hung file call no longer holds a turn end or an agent spawn past the store limit; temporary and `.bad` files are swept with the session.
+- A failed load of the kept state waits 1 s, doubling to 30 s, and after five in a row one toast says nothing new is saved. `/claudeopticon-status` shows `Kept state` and `Session file` lines.
+- The session-end save keeps to the hook's time budget.
+- A peer whose presence record does not read is no longer taken to hold nothing, and a session list that lost this session's note is repaired at the next peer step.
+- The found-issues nudge quotes ticket text and folder paths as data, so text in a todo file cannot start a new line in Claude's prompt. A prompt typed while a turn runs takes its snapshot when that turn ends, so the running turn's new tickets are still named.
+- A phrase inside an agent's result no longer marks the end of its turn as interim.
+- `report_progress` names the references of a `release` or `items` call that match no open ticket, in place of "Noted.".
+- The "not stopped" note: an agent counts as named only once its note is queued; a queued note is taken back when the agent is stopped, resumed or held; a resumed agent that finishes again is named again; the 10 minute wait survives a clock set back; at most 5 notes wait at once.
+- An older agent list that answers late no longer overwrites newer rows. Per-agent note maps are pruned with the agent rows. Two first loads of the told notes share one read.
+- Archive reference fixes that a press could not finish are stored and survive a reload.
+- A dropped prompt no longer silences the still-open line for 30 minutes. The rules text names `done` and `total` for `report_progress`.
+- A failure while a new agent is put on the pane is toasted.
+- A ticket or list item with its full text shown can no longer blank the pane: open text is capped at 400 lines, a list card splits before 100,000 characters, and a card over the engine's 131,072-character limit draws a short notice.
+- The secret hider hides a short secret word glued to a prefix, such as `SSHPASS=`, `DBPASS=` and `rootpass:`; words such as `bypass` and `compass` stay shown.
+- `categories.json` is written to a temporary name and moved into place, so a crash never leaves half a file. Recategorize pressed during a background sort says "A sort is running, try again in a moment".
+- A todo file that is not valid UTF-8 (or holds NUL) is a failed read, so it is never written back with replacement characters.
+- Delete empty todos ends with one toast that holds every result, and stops with a toast when a folder cannot be listed.
+- An archive move that would take the archive file past about 4 MiB is not tried; one toast names the file as full.
+- The `.git` file reads are time-bounded. A scan never writes an old folder list over a newer one. The archive and numbering waits survive a clock set back. Closing a ticket on a CRLF line keeps its line ending. Show completed names the cause of a failure. HOME and CLAUDE_CONFIG_DIR are read with `$.env.get` where the engine has it. Commands run with an engine timeout. The pane clock follows the clock after a set-back.
+
+### Changes
+
+- `scripts/claim-race.ts` runs the engine's claim code, starts all workers together, leaves no worker behind when it is killed, and takes `--seed N`.
+- `check-reads` and `check-writes` fail on an allowed entry that matches no call; `check-modules` fails on a listed module name that is no file in `hooks/`.
+- The docs match the code: session files in "What the mod writes", the test layout (61 of 142 modules are tested through the register tests), the time limits, the session list, the macOS and Linux limit of the session file, and the 2.1.331 floor. The images `agents.svg` and `pane.svg` are drawn again.
+- Removed dead code: the mkdir fallback of the todo write, `sectionBodies`, `MOD_NAME`, unused imports and exports.
+
 ## 1.1.14
 
 ### Changes

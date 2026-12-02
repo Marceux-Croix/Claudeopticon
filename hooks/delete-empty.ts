@@ -7,6 +7,7 @@ import { trashReason } from './platform-commands'
 import { TIMED_OUT } from './time-limit'
 import { withWriteLock } from './write-lock'
 import { archiveDirOf } from './archive-folder'
+import { pressToast } from './consolidate-text'
 import { canDeleteEmpty, centralFolder, chooseTarget, isBusy } from './consolidate-gates'
 import { boundedJob, fsBounded, runInTime } from './fs-bounds'
 import { redraw } from './pane-redraw'
@@ -48,7 +49,8 @@ async function deleteEmptyLocked($: EngineInterface): Promise<void> {
     // below (M40) is defense in depth: the target is the central todo.md, which the scan
     // never lists as empty, or the one file with items, which the read below finds not empty, so no
     // state reaches it today. It stays so a change to the scan's rule cannot trash the target.
-    const target = await chooseTarget($, central, (await mdFiles($, central)).filter(name => !name.includes('/')))
+    // Strict: a folder that will not list stops the press (the catch below says so), and is never read as a folder with no files.
+    const target = await chooseTarget($, central, (await mdFiles($, central, true)).filter(name => !name.includes('/')))
     const folders = new Set<string>()
     const isWin = isWinPath(central)
     const unmoved: string[] = []
@@ -100,14 +102,16 @@ async function deleteEmptyLocked($: EngineInterface): Promise<void> {
       }
     }
     S.todoFolders = S.todoFolders?.filter(one => !gone.has(one.path))
+    // One toast for the whole press: a host that keeps only the last toast of a burst would lose the reason a file was kept.
+    const notes: string[] = []
     if (kept.length > 0) {
-      showToast($, `Kept: ${kept.join(', ')}`)
+      notes.push(`Kept: ${kept.join(', ')}`)
     }
     if (unmoved.length > 0) {
       const reason = trashReason(attempts, isWin, S.unameCache ?? '')
-      showToast($, `Not moved to the ${isWin ? 'Recycle Bin' : 'Trash'}, file kept (${reason}): ${unmoved.join(', ')}`)
+      notes.push(`Not moved to the ${isWin ? 'Recycle Bin' : 'Trash'}, file kept (${reason}): ${unmoved.join(', ')}`)
     }
-    showToast($, `Moved ${removed} empty todo ${removed === 1 ? 'file' : 'files'} to the ${isWin ? 'Recycle Bin' : 'Trash'}.`)
+    showToast($, pressToast(notes, `Moved ${removed} empty todo ${removed === 1 ? 'file' : 'files'} to the ${isWin ? 'Recycle Bin' : 'Trash'}.`, removed))
     await boundedJob($, scan($, true).catch(() => undefined))
   } catch (error) {
     showToast($, `Could not delete empty todos: ${error instanceof Error ? error.message : String(error)}`)

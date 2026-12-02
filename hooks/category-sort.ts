@@ -1,6 +1,7 @@
 /** Sorting tickets into categories through the model, and Recategorize. */
 
 import type { EngineInterface } from 'claude-code'
+import { writeAtomic } from './atomic-write'
 import { clock } from './card-format'
 import { applySortReply, bookKeptBy, categoryOf, emptyBook, isSubstantialChange, mergeRecategorized, pruneBookItems, SORT_BATCH, SORT_BATCHES, SORT_MODEL, SORT_TRIES, sortPrompt, usedCategories } from './categories'
 import type { CategoryBook } from './categories'
@@ -148,7 +149,7 @@ export async function sortItems($: EngineInterface): Promise<void> {
       // Write first, then keep: a failed write leaves the book as the file has it.
       const written = `${JSON.stringify(next, null, 2)}\n`
       try {
-        await $.fs.write(`${S.bookDir}/categories.json`, written)
+        await writeAtomic($, `${S.bookDir}/categories.json`, written)
       } catch (error) {
         sortFailed($, `categories.json could not be written: ${error instanceof Error ? error.message : String(error)}`)
 
@@ -198,7 +199,15 @@ export function openItems(): [string, string][] {
  */
 export async function recategorize($: EngineInterface): Promise<void> {
   const open = openItems()
-  if (S.isRecategorizing || S.isSorting || open.length === 0) {
+  if (open.length === 0 || S.isRecategorizing) {
+    // Nothing to sort (the button is hidden then), or a Recategorize already shows its own "Recategorizing..." line.
+    return
+  }
+  if (S.isSorting) {
+    // A background sort runs: say so, not nothing. The model is not asked again.
+    S.recatNote = { text: 'A sort is running, try again in a moment', until: (await $.clock.now()) + NOTE_MS }
+    redraw($)
+
     return
   }
   S.isRecategorizing = true
@@ -252,7 +261,7 @@ export async function recategorize($: EngineInterface): Promise<void> {
       }
       // Write first, then keep: a failed write leaves the book, and the pane, as they were.
       const written = `${JSON.stringify(fresh, null, 2)}\n`
-      await $.fs.write(`${S.bookDir}/categories.json`, written)
+      await writeAtomic($, `${S.bookDir}/categories.json`, written)
       S.book = fresh
       S.bookSeen = written
       text = undefined

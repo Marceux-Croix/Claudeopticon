@@ -33,6 +33,13 @@ function l5Rig(on: On, files: Record<string, string>, opts: { reply?: (prompt: s
   })
   on('process.run', (_$, e) => {
     const argv = (e as unknown as { argv: string[] }).argv
+    // A move of a file the fake holds (the categories file is written through a temporary name and moved).
+    if (argv[0] === 'mv' && argv[1] === '-f' && files[argv[2]!] !== undefined) {
+      files[argv[3]!] = files[argv[2]!]!
+      delete files[argv[2]!]
+    
+      return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
+    }
     const out = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '' } }) as never
     if (argv[0] === 'uname') {
       return out('Darwin\n')

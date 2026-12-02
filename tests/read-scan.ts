@@ -9,7 +9,7 @@
  * step: it exits 1 on any unrouted read).
  */
 
-import { unroutedCalls } from './fs-scan'
+import { unroutedCalls, unusedAllowed } from './fs-scan'
 import type { AllowedCall } from './fs-scan'
 
 /** A read of a file that is no todo file: where it is (file, enclosing function, the line), and why it may stay. */
@@ -19,12 +19,12 @@ export type AllowedRead = AllowedCall
 export const LAYER = { file: 'todo-io.ts', fn: 'readTodo' }
 
 export const ALLOWED: readonly AllowedRead[] = [
-  { file: 'global-folders.ts', fn: 'findTodoDir', line: "read: path => $.fs.read(at(path)).then(text => (typeof text === 'string' ? text : '')).catch(() => ''),", reason: "reads a worktree's `.git` file for its gitdir line (against the project root after a shell `cd` out of it, #T00B6), no todo file; no text means no line, and the text rule falls back" },
-  { file: 'id-claims.ts', fn: 'gitFs', line: 'read: path => $.fs.read(path).catch(() => undefined),', reason: "the engine port of the `.git` walk (`gitWhereUp`): reads a `.git` file for its gitdir line, no todo file; no text means the claim folders are unknown, and no ID is given" },
+  { file: 'global-folders.ts', fn: 'findTodoDir', line: "read: path => fsBounded($, () => $.fs.read(at(path))).then(text => (typeof text === 'string' ? text : '')),", reason: "reads a worktree's `.git` file for its gitdir line (against the project root after a shell `cd` out of it, #T00B6), no todo file; time-bounded, and a failure or no answer rejects, which the callers of `findTodoDir` take as an unknown folder" },
+  { file: 'id-claims.ts', fn: 'gitFs', line: 'read: path => fsBounded($, () => $.fs.read(path)).catch(() => undefined),', reason: "the engine port of the `.git` walk (`gitWhereUp`): reads a `.git` file for its gitdir line, no todo file; no text means the claim folders are unknown, and no ID is given" },
   { file: 'git-file.ts', fn: 'gitWhereUp', line: "const text = kind === 'file' ? await fs.read(path) : undefined", reason: "reads a `.git` file for its gitdir line through its port, no todo file; no text means the claim folders are unknown, and no ID is given" },
   { file: 'git-file.ts', fn: 'gitWhereUp', line: 'const linked = hasCommondir ? await fs.read(commondir) : undefined', reason: "reads a git dir's `commondir` file through its port, no todo file; a read that fails means the claim folders are unknown, and no ID is given" },
   { file: 'category-book.ts', fn: 'bookOnDisk', line: 'const text: unknown = await fsBounded($, () => $.fs.read(path))', reason: 'reads categories.json, no todo file, for the book load and the check before each book write; a failed read is undefined, which clears the book folder and skips the write, never an empty book' },
-  { file: 'session-file.ts', fn: 'readDoc', line: 'const text: unknown = await fsBounded($, () => $.fs.read(path))', reason: "reads this session's own file in the mod data folder, no todo file; a failed read is a failed read (the group stays unloaded and unsaved), never an empty file" },
+  { file: 'session-file.ts', fn: 'readDoc', line: 'const text: unknown = await fsTimed($, FILE_STALL_KEY, () => $.fs.read(own.path))', reason: "reads this session's own file in the mod data folder, no todo file; a failed read is a failed read (the group stays unloaded and unsaved), never an empty file" },
   { file: 'repo-folders.ts', fn: 'mainOf', line: "const set = /^\\s*worktree\\s*=\\s*(.+)$/m.exec(await fs.read(`${common}/config`).catch(() => ''))?.[1]?.trim()", reason: 'reads the git config for core.worktree, no todo file; no text means the key is not set' },
   { file: 'repo-folders.ts', fn: 'mainOf', line: "const named = (await fs.read(`${dir}/commondir`).catch(() => '')).split('\\n')[0]?.replace(/\\r$/, '').trim() ?? ''", reason: "reads a git dir's `commondir` file, no todo file; no text means the git dir is no linked worktree's, as git reads it, so there is no other main checkout" },
   { file: 'pane-redraw.ts', fn: 'readPluginVersion', line: 'const text: unknown = await fsBounded($, () => $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)).catch(() => undefined)', reason: "reads the mod's own plugin.json for its version, no todo file; a failed read shows no version" },
@@ -41,4 +41,9 @@ export const ALLOWED: readonly AllowedRead[] = [
  */
 export function unroutedReads(sources: Readonly<Record<string, string>>, allowed: readonly AllowedRead[] = ALLOWED): string[] {
   return unroutedCalls(sources, { method: 'read', layer: LAYER, allowed, noun: 'read', swallow: 'a failed read caught into an empty value' })
+}
+
+/** The entries of `allowed` that exempt no read in `sources`: a stale entry, named as `file (in fn): line`. */
+export function unusedReads(sources: Readonly<Record<string, string>>, allowed: readonly AllowedRead[] = ALLOWED): string[] {
+  return unusedAllowed(sources, { method: 'read', layer: LAYER, allowed, noun: 'read', swallow: 'a failed read caught into an empty value' })
 }

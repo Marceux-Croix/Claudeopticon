@@ -11,6 +11,7 @@ import { redraw } from './pane-redraw'
 import { seedTrace } from './series-trace'
 import { S, stalledKeys } from './state'
 import { readKept } from './session-file'
+import { isLoadDue, noteLoadFailed, noteLoadWhole } from './load-failures'
 
 async function burnKey($: EngineInterface): Promise<string> {
   return `tokens:${await $.session.id()}`
@@ -27,6 +28,10 @@ let burnLoading: Promise<void> | undefined
 export function readUsage($: EngineInterface): Promise<void> {
   if (S.isBurnLoaded) {
     return Promise.resolve()
+  }
+  // A read that failed waits before it is tried again, as the load of the groups does.
+  if (burnLoading === undefined && !isLoadDue('usage')) {
+    return Promise.reject(new Error('store read failed'))
   }
   burnLoading ??= (async () => {
     const got = await readKept($, await burnKey($))
@@ -48,12 +53,18 @@ export function readUsage($: EngineInterface): Promise<void> {
     }
     S.isBurnLoaded = true
     seedTrace()
+    noteLoadWhole('usage')
     if (stored !== undefined) {
       redraw($)
     }
-  })().finally(() => {
-    burnLoading = undefined
-  })
+  })()
+    .catch((error: unknown) => {
+      noteLoadFailed($, 'usage', error)
+      throw error
+    })
+    .finally(() => {
+      burnLoading = undefined
+    })
 
   return burnLoading
 }

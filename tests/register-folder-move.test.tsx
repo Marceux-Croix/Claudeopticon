@@ -3,6 +3,8 @@
 
 import { expect, mock, test } from 'claude-code/testing'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 {
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
@@ -41,7 +43,7 @@ type Repo = { root: string; listed: string[] }
  * and resolves it against the session folder of the moment. Git answers for the repo that holds the
  * session folder, and as outside a repo when none does.
  */
-function movingDisk(on: On, files: Record<string, string>, repos: Repo[], where: { cwd: string; root?: string }) {
+function movingDisk(on: On, files: Record<string, string>, repos: Repo[], where: { cwd: string; root?: string; gate?: Promise<void> }) {
   const own = new Set([...Object.keys(files), ...repos.map(repo => repo.root), where.cwd, '/home/a', '/loose'].map(path => segs(path)[0] ?? ''))
   let harness: string | undefined
   const map = (path: string) => {
@@ -101,7 +103,16 @@ function movingDisk(on: On, files: Record<string, string>, repos: Repo[], where:
 
     return out('', 1)
   })
-  on('fs.exists', (_$, e) => ({ value: exists(map(e.path)) }))
+  // `where.gate` holds the next check of a `.claude_todo` folder until it settles, once: a test moves the session meanwhile.
+  on('fs.exists', async (_$, e) => {
+    if (where.gate !== undefined && e.path.endsWith('.claude_todo')) {
+      const held = where.gate
+      where.gate = undefined
+      await held
+    }
+
+    return { value: exists(map(e.path)) }
+  })
   on('fs.stat', (_$, e) => {
     const path = map(e.path)
     if (!exists(path)) {
@@ -217,5 +228,36 @@ test('a shell cd to a folder outside the repo leaves the board and the IDs on th
   // A Consolidate-style search again while the shell is still away finds the repo's folder, not the shell's.
   await $.prompt.submit({ text: 'still away' } as never)
   expect(prompt.ctx()).toContain('Next free ticket IDs: #T0004')
+})
+
+// ---------------------------------------------------------------- a scan that is in flight when the session moves
+// Property: a scan that was looking for the nearest folder when the session moved to another repo never puts the old repo's
+// folders back over the new repo's.
+
+test('a scan held while the session moves to another repo does not write the old folders over the new ones', async ($, on) => {
+  const clock = mock.clock(on)
+  let release = () => {}
+  const where: { cwd: string; root?: string; gate?: Promise<void> } = { cwd: START }
+  const files = startFiles()
+  movingDisk(on, files, [HOME_REPO, APP_REPO], where)
+  promptOf(on)
+  const ui = await open($)
+  await clock.advance(15000)
+  expect(JSON.stringify(await ui.findAll({}))).toContain('mod ticket')
+  // A scan starts and waits at its check of the nearest folder; the session moves and the prompt follows it; then the scan goes on.
+  where.gate = new Promise<void>(resolve => {
+    release = resolve
+  })
+  const scanning = $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
+  await new Promise(resolve => setTimeout(resolve, 20))
+  where.cwd = '/w/app'
+  const submitting = $.prompt.submit({ text: 'moved' } as never)
+  await new Promise(resolve => setTimeout(resolve, 20))
+  release()
+  await Promise.all([scanning, submitting])
+  await clock.advance(15000)
+  const board = JSON.stringify(await ui.findAll({}))
+  expect(board).toContain('app ticket')
+  expect(board).not.toContain('mod ticket')
 })
 }

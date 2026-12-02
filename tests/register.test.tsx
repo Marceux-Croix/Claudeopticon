@@ -9,6 +9,7 @@ import { blankCard, ROOM_SLOTS } from '../hooks/agent-room'
 import { appendSections } from '../hooks/consolidate-text'
 import { blockIds, CLAIM_MS } from '../hooks/id-blocks'
 import { itemKey } from '../hooks/item-keys'
+import { buttonRow } from '../hooks/ticket-button-row'
 import { KEPT_SESSIONS, readKeptReserved, readKeptTickets, readKeptWrote, STORED_BRIEF, storedBrief } from '../hooks/kept-records'
 import { psPath } from '../hooks/path-forms'
 import { PROGRESS_NOTE } from '../hooks/register'
@@ -898,6 +899,13 @@ function repoWith(on: Parameters<Extract<Parameters<typeof test>[1], (...args: n
   const names = (dir: string) => Object.keys(files).filter(path => path.startsWith(`${dir}/`) && !path.slice(dir.length + 1).includes('/')).map(path => path.slice(dir.length + 1))
   on('process.run', (_$, e) => {
     const argv = (e as unknown as { argv: string[] }).argv
+    // A move of a file the fake holds (the categories file is written through a temporary name and moved).
+    if (argv[0] === 'mv' && argv[1] === '-f' && files[argv[2]!] !== undefined) {
+      files[argv[3]!] = files[argv[2]!]!
+      delete files[argv[2]!]
+    
+      return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
+    }
     calls.push(argv.join(' '))
     const out = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '' } }) as never
 
@@ -1379,7 +1387,7 @@ const EMPTIES = (root = '/repo'): Record<string, string> => ({
 })
 
 /** Runs Delete empty todos on a fake repo and returns the calls, the files left and the toasts. */
-async function trashRun($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0], on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { root?: string; uname?: string; failing?: string[]; stays?: string[] }) {
+async function trashRun($: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0], on: Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1], files: Record<string, string>, opts: { root?: string; uname?: string; failing?: string[]; stays?: string[]; extraListed?: string[]; beforePress?: () => void }) {
   mock.clock(on)
   const toasts: string[] = []
   on('ui.toast', (_$, e) => {
@@ -1388,11 +1396,12 @@ async function trashRun($: Parameters<Extract<Parameters<typeof test>[1], (...ar
     return { value: undefined } as never
   })
   const root = opts.root ?? '/repo'
-  const { calls } = repoWith(on, files, { ...opts, hasNearest: true, listed: ['.claude_todo/TODO.md', "mods/x/.claude_todo/OLD's.md"], rev: `${root}\n${root}/.git\n` })
+  const { calls } = repoWith(on, files, { ...opts, hasNearest: true, listed: ['.claude_todo/TODO.md', "mods/x/.claude_todo/OLD's.md", ...(opts.extraListed ?? [])], rev: `${root}\n${root}/.git\n` })
   const ui = await open($)
+  opts.beforePress?.()
   await ui.press({ key: 'todo-delete-empty' })
 
-  return { calls, toasts: toasts.join('\n') }
+  return { calls, toasts: toasts.join('\n'), count: toasts.length }
 }
 
 test('Delete empty todos on macOS uses /usr/bin/trash without --, and never rm', async ($, on) => {
@@ -1433,13 +1442,15 @@ test('Delete empty todos on Linux falls back to trash-put when gio fails', async
 
 test('Delete empty todos keeps the file and says why when no trash command works, and never calls rm', async ($, on) => {
   const files = EMPTIES()
-  const { calls, toasts } = await trashRun($, on, files, { uname: 'Linux', failing: ['gio', 'trash-put', 'kioclient5'] })
+  const { calls, toasts, count } = await trashRun($, on, files, { uname: 'Linux', failing: ['gio', 'trash-put', 'kioclient5'] })
   expect(calls.some(call => call.startsWith('kioclient5 move'))).toBe(true)
   expect(rmCalls(calls).filter(call => call.startsWith('rm --'))).toEqual([])
   expect(files["/repo/mods/x/.claude_todo/OLD's.md"]).toBe('')
   expect(toasts).toContain("OLD's.md")
   expect(toasts).toContain('gio: exited 1; trash-put: exited 1; kioclient5: exited 1')
-  expect(toasts).toContain('Moved 0 empty todo files')
+  // One toast for the press, holding the reason; the line "Moved 0 ..." that would end a host's burst is left out.
+  expect(count).toBe(1)
+  expect(toasts).not.toContain('Moved 0')
 })
 
 test('Delete empty todos counts a command that exits 0 but leaves the file as a failure', async ($, on) => {
@@ -2111,7 +2122,9 @@ test('Recategorize applies a real change: the new names and assignments are writ
   expect(prompts.length).toBe(1)
   // The current assignments are ignored: no existing categories in the prompt.
   expect(prompts[0]).toContain('There are no categories yet')
-  expect(writes).toEqual(['/repo/.claude_todo/categories.json'])
+  // The file is written through a temporary name and moved over, so the one write the fake sees is the temporary one.
+  expect(writes).toEqual(['/repo/.claude_todo/categories.json.tmp'])
+  expect(files['/repo/.claude_todo/categories.json.tmp']).toBeUndefined()
   expect(JSON.parse(files['/repo/.claude_todo/categories.json']!)).toEqual({ categories: ['Lexing', 'Parsing', 'Writing'], items: { '#t1': 'Parsing', '#t2': 'Lexing', '#t3': 'Writing', '#t4': 'Writing' } })
   expect(await ui.find({ type: 'Text', text: /current categories are correct/ })).toBeUndefined()
 })
@@ -2802,5 +2815,45 @@ test('no view draws a card with nothing in it or with no alt text', async ($, on
     await ui.press({ key: 'room-toggle' })
     await ui.unmount()
   }
+})
+
+// The ticket button row: the percent slots are what the desktop reads, so the test reads them. The test engine's tree
+// does not carry a `hover` prop, so the hover scope of a button and its tip cannot be read here.
+test('a ticket tip is hidden until hover, and the row slots match buttonRow', async ($, on) => {
+  mock.clock(on)
+  const files: Record<string, string> = { '/repo/.claude_todo/OPEN.md': '- [ ] #T1 Review the copy\n- [~] #T2 Check the invoice' }
+  repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/OPEN.md'] })
+  await $.command.run({ command: 'claudeopticon', args: '' } as never).catch(() => undefined)
+  const ui = await $.ui.mount({ plugin: 'claudeopticon', surface: 'desktop', ...PANE })
+  const props = (one: unknown) => ((one as { props?: Record<string, unknown> }).props ?? one) as Record<string, unknown>
+  const keyOf = (one: unknown) => String((one as { key?: unknown }).key ?? props(one).key ?? '')
+  const boxes = (await ui.findAll({ type: 'Box' })).map(one => ({ key: keyOf(one), props: props(one) }))
+  const tip = boxes.filter(one => one.key.includes('-tip-close-OPEN.md-#t1'))
+  expect(tip.length).toBe(1)
+  expect(tip[0]!.props.display).toBe('none')
+  // The slots are whole percent of the card the row sits on.
+  const card = (await ui.findAll({ type: 'Svg' })).map(props).find(one => String(one.source).includes('Review the copy'))!
+  const height = Number(/^<svg[^>]*\sheight="([\d.]+)"/.exec(String(card.source))![1])
+  const chips = boxes.filter(one => one.key.startsWith('ticket-bg-') && one.key.endsWith('-OPEN.md-#t1'))
+  const row = buttonRow(Number(card.width), height, chips.length)
+  expect(chips.length).toBeGreaterThan(1)
+  for (const chip of chips) {
+    expect(chip.props.width).toBe(`${row.chip}%`)
+  }
+  expect(boxes.find(one => one.key === 'ticket-row-top-OPEN.md-#t1')!.props.height).toBe(`${row.top}%`)
+  expect(boxes.find(one => one.key === 'ticket-row-left-OPEN.md-#t1')!.props.width).toBe(`${row.left}%`)
+  expect(boxes.some(one => one.props.height === `${row.height}%` && one.props.flexDirection === 'row')).toBe(true)
+})
+
+// ---------------------------------------------------------------- Delete empty todos: one toast for a press
+// Property: a press shows one toast that holds every refusal, so a host that keeps only the last toast of a burst loses none.
+test('Delete empty todos gives one toast that holds both the kept file and the count moved', async ($, on) => {
+  const files: Record<string, string> = { ...EMPTIES(), '/repo/mods/y/.claude_todo/B.md': '' }
+  const { toasts, count } = await trashRun($, on, files, { extraListed: ['mods/y/.claude_todo/B.md'], beforePress: () => { files['/repo/mods/y/.claude_todo/B.md'] = '- [ ] now filled' } })
+  expect(count).toBe(1)
+  expect(toasts).toContain('Kept: /repo/mods/y/.claude_todo/B.md')
+  expect(toasts).toContain('Moved 1 empty todo file')
+  expect(files["/repo/mods/x/.claude_todo/OLD's.md"]).toBeUndefined()
+  expect(files['/repo/mods/y/.claude_todo/B.md']).toBe('- [ ] now filled')
 })
 }

@@ -171,7 +171,15 @@ function noteFilled(folder: string, path: string, text: string): void {
 
 async function scanOnce($: EngineInterface, isFull: boolean): Promise<boolean> {
   await followSessionFolder($)
-  S.todoFolders = await noteNearest($, await ensureFolders($))
+  // The folder list is taken once and put back only if it is still the one `noteNearest` worked from: a session that followed the
+  // user to another repo meanwhile keeps its newer list, and the nearest folder is noted again against it on the next scan.
+  const base = await ensureFolders($)
+  const noted = await noteNearest($, base)
+  if (S.todoFolders === base) {
+    S.todoFolders = noted
+  } else {
+    S.nearestSeen = undefined
+  }
   const folders = S.todoFolders ?? []
   // The book lives in the primary folder only. With no primary folder the items are not sorted.
   const bookFolder = folders.find(one => !one.isOther)?.path

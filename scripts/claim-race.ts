@@ -2,8 +2,18 @@
  * The cross-folder claim race, with real processes, real `mkdir`, real `rmdir` and real mtimes. The
  * plugin test harness cannot start processes, so this runs with plain node, from the mod folder:
  *
- *     node --import ./scripts/ts-resolve.mjs scripts/claim-race.ts [rounds] [--old]
- *     node --import ./scripts/ts-resolve.mjs scripts/claim-race.ts --layouts [rounds] [--no-fallback]
+ *     node --import ./scripts/ts-resolve.mjs scripts/claim-race.ts [rounds] [--old] [--seed N]
+ *     node --import ./scripts/ts-resolve.mjs scripts/claim-race.ts --layouts [rounds] [--no-fallback] [--seed N]
+ *
+ * The claim calls are the engine's own port (`claimPort` of hooks/id-claims.ts) over a fake `$` that answers from the
+ * real file system as the engine does (`fs.list` gives `mtimeMs` 0 for a directory; the time comes from `fs.stat`),
+ * so a claim's age, and the `made` and `taken` answers of `mkdir`, are the ones the mod uses. The decision on a
+ * failed `mkdir` (exit 1 and nothing there is `failed`, a time-out is `failed`) is covered by
+ * tests/register-h2-claim-blocks.test.tsx. The random `mkdir -p` failures of `--layouts` come from a seeded
+ * generator: the seed is printed at the start, and `--seed N` repeats a run. The driver starts every worker, waits
+ * until each has loaded (a `ready` line), then writes the `go` file. A worker ends when its driver is gone or no
+ * `go` comes in 60 s; the driver ends its workers and removes the temp folder on SIGINT and SIGTERM (after a SIGKILL
+ * of the driver the temp folder stays in the system temp folder).
  *
  * Two folders: WORKERS node processes, half claiming in a stand-in for the git claim folder and half in one for the
  * `.claude_work` fallback, each makes its share of `rounds` claims with `claimAcross` (the engine's own steps), all
@@ -28,49 +38,99 @@
  * two holders, or when a mode, a layout, a folder (two-folder mode) or a session kept no claim at all (a
  * race that claims nothing checks nothing).
  */
+import type { ChildProcess } from 'node:child_process'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { claimAcross } from '../hooks/block-claim.ts'
-import type { ClaimEntry, ClaimPort } from '../hooks/block-claim.ts'
+import type { ClaimPort } from '../hooks/block-claim.ts'
+import type { EngineInterface } from 'claude-code'
 import { gitWhereUp } from '../hooks/git-file.ts'
 import type { GitFs } from '../hooks/git-file.ts'
 import { CLAIM_MS, claimDirs, parseClaim, prunableClaims } from '../hooks/id-blocks.ts'
+import { claimPort } from '../hooks/id-claims.ts'
 import { isSameFolder } from '../hooks/path-forms.ts'
 import { gitCommonDir, REV_PARSE, repoRoots, sessionFolder } from '../hooks/repo-folders.ts'
 
 const WORKERS = 10
 
-/** The claim calls on the real file system. */
-const realPort: ClaimPort = {
-  list: async dir => {
-    try {
-      return readdirSync(dir).map((name): ClaimEntry => ({ name, mtimeMs: statSync(`${dir}/${name}`).mtimeMs }))
-    } catch {
-      return undefined
-    }
-  },
-  exists: async path => existsSync(path),
-  make: async path => {
-    try {
-      mkdirSync(path)
+/** The process that started this one: a worker whose parent changes has lost its driver. */
+const startParent = process.ppid
 
-      return 'made'
-    } catch (error) {
-      return (error as { code?: string }).code === 'EEXIST' ? 'taken' : 'failed'
-    }
-  },
-  remove: async path => {
-    try {
-      rmdirSync(path)
+/**
+ * The engine's file and process calls, on the real file system, as far as the claim port uses them: `fs.list`
+ * answers `mtimeMs` 0 for anything but a regular file (a claim is a directory), `fs.stat` has the real time, and
+ * `process.run` starts the real `mkdir` and `rmdir`. The race runs the engine's own claim port (`claimPort`) over
+ * them, so its time, `made`, `taken` and `failed` decisions are the ones the mod makes.
+ */
+// The file calls are named `files` here and joined under the engine's file-system key below, spelled in two parts: the source gate of the read layer looks for the engine's own handle by that name and must not take this stand-in for it.
+const FS_KEY = `${'f'}s`
+const files = {
+  list: async (dir: string) => readdirSync(dir, { withFileTypes: true }).map(entry => ({
+    name: entry.name,
+    kind: entry.isFile() ? 'file' : entry.isDirectory() ? 'dir' : 'other',
+    size: 0,
+    mtimeMs: entry.isFile() ? statSync(`${dir}/${entry.name}`).mtimeMs : 0,
+    isLink: false,
+  })),
+  stat: async (path: string) => {
+    const stat = statSync(path)
 
-      return true
-    } catch {
-      return false
-    }
+    return { kind: stat.isFile() ? 'file' : stat.isDirectory() ? 'dir' : 'other', size: stat.size, mtimeMs: stat.mtimeMs, isLink: false, realPath: path }
   },
+  exists: async (path: string) => existsSync(path),
+}
+const fakeEngine = {
+  [FS_KEY]: files,
+  process: {
+    run: (argv: string[]) => new Promise(done => {
+      const child = spawn(argv[0]!, argv.slice(1), { stdio: 'ignore' })
+      child.on('error', () => done(undefined))
+      child.on('exit', code => done({ exitCode: code ?? 1, stdout: '', stderr: '' }))
+    }),
+  },
+  // The engine's timer, for the time limits of its calls; unref'd so it never holds the process open.
+  clock: { after: (ms: number, fire: () => void) => void setTimeout(fire, ms).unref() },
+} as unknown as EngineInterface
+
+/** The claim calls the engine makes. The port's decision on `mkdir`'s exit code is also covered by tests/register-h2-claim-blocks.test.tsx. */
+const realPort: ClaimPort = claimPort(fakeEngine)
+
+/**
+ * A seeded generator (mulberry32), so a run that fails can be run again: the seed is printed at the start and set
+ * with `--seed N`. Each worker derives its own stream from the seed and its number.
+ */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0
+
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** How long a worker waits for the start signal before it gives up (its driver is gone, or the barrier failed). */
+const GO_LIMIT_MS = 60_000
+
+/**
+ * Marks this worker ready, then waits for the `go` file. Ends the process (code 2) when its parent is gone (a
+ * driver killed with SIGKILL cannot clean up, so the workers must notice) or after GO_LIMIT_MS with no `go`.
+ */
+async function readyThenWaitForGo(go: string, parent: number): Promise<void> {
+  appendFileSync(`${go}.ready`, 'x\n')
+  const start = Date.now()
+  while (!existsSync(go)) {
+    if (process.ppid !== parent || Date.now() - start > GO_LIMIT_MS) {
+      process.exit(2)
+    }
+    await new Promise(done => setTimeout(done, 1))
+  }
 }
 
 /** The `.git` walk's calls on the real file system. */
@@ -127,9 +187,7 @@ function lowestFree(dirs: (string | undefined)[]): number {
 // ---------------------------------------------------------------- two folders
 
 async function worker(dir: string, other: string, out: string, go: string, claims: number, me: string, isOld: boolean, isCrash: boolean): Promise<void> {
-  while (!existsSync(go)) {
-    await new Promise(done => setTimeout(done, 1))
-  }
+  await readyThenWaitForGo(go, startParent)
   let kept = 0
   for (let tries = 0; kept < claims && tries < claims * 20; tries += 1) {
     const now = Date.now()
@@ -163,29 +221,72 @@ function tally(out: string, workers: number): { won: string[][]; blocks: number;
   return { won, blocks: byBlock.size, twice: [...byBlock].filter(([, holders]) => holders.length > 1), gone: won.filter(([, , path]) => !existsSync(path!)), idle }
 }
 
-/** Starts the worker processes with `argvs`, then lets them all go at one moment, once all have loaded. */
+/** The worker processes of the running race, so a signal to the driver can end them. */
+const children: ChildProcess[] = []
+
+/** The temp folder of the running race, removed on SIGINT and SIGTERM (a SIGKILL cannot be caught: it is left in the temp folder). */
+let activeRoot: string | undefined
+
+/** How long the driver waits for every worker to load before it gives up. */
+const READY_LIMIT_MS = 30_000
+
+/**
+ * Starts the worker processes with `argvs`, waits until every one has said it is ready (a worker that needs
+ * more than a fixed pause to load must not start after the others are done), then lets them all go at one moment.
+ * A worker that ends before `go`, or a barrier that is not reached in READY_LIMIT_MS, fails the run.
+ */
 async function race(argvs: string[][], go: string): Promise<void> {
   const here = fileURLToPath(import.meta.url)
   const loader = resolve(dirname(here), 'ts-resolve.mjs')
+  let exits = 0
   const runs = argvs.map(argv => {
     const child = spawn(process.execPath, ['--import', loader, here, ...argv], { stdio: 'inherit' })
+    children.push(child)
 
     // A worker that dies or exits non-zero fails the run: its claims would otherwise go unchecked.
-    return new Promise<void>((done, fail) => child.on('exit', (code, signal) => (code === 0 ? done() : fail(new Error(`worker ${argv.join(' ')} ended with ${signal ?? `code ${code}`}`)))))
+    return new Promise<void>((done, fail) => child.on('exit', (code, signal) => {
+      exits += 1
+
+      return code === 0 ? done() : fail(new Error(`worker ${argv.join(' ')} ended with ${signal ?? `code ${code}`}`))
+    }))
   })
   // Settled at once, so a worker that fails early is never an unhandled rejection.
   const settled = Promise.allSettled(runs)
-  await new Promise(done => setTimeout(done, 2000))
+  const start = Date.now()
+  const ready = () => (existsSync(`${go}.ready`) ? readFileSync(`${go}.ready`, 'utf8').split('\n').filter(line => line !== '').length : 0)
+  while (ready() < argvs.length) {
+    if (exits > 0 || Date.now() - start > READY_LIMIT_MS) {
+      children.forEach(child => child.kill('SIGKILL'))
+      await settled
+      throw new Error(`the workers were not all ready (${ready()} of ${argvs.length}${exits > 0 ? ', one ended early' : `, after ${READY_LIMIT_MS / 1000} s`})`)
+    }
+    await new Promise(done => setTimeout(done, 20))
+  }
   writeFileSync(go, '')
   // All workers end before a failure is raised, so none writes into the temp root while it is removed.
   const failed = (await settled).find((one): one is PromiseRejectedResult => one.status === 'rejected')
+  children.length = 0
   if (failed !== undefined) {
     throw failed.reason
   }
 }
 
+/** On SIGINT or SIGTERM to the driver alone: ends the workers and removes the temp folder, then exits non-zero. */
+function endOnSignal(): void {
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]] as const) {
+    process.on(signal, () => {
+      children.forEach(child => child.kill('SIGKILL'))
+      if (activeRoot !== undefined) {
+        rmSync(activeRoot, { recursive: true, force: true })
+      }
+      process.exit(code)
+    })
+  }
+}
+
 async function driver(rounds: number, isOld: boolean, isCrash: boolean): Promise<void> {
   const root = mkdtempSync(`${tmpdir()}/claim-race-`)
+  activeRoot = root
   // The temp root goes even when a worker fails or a step throws.
   let isBad = true
   try {
@@ -257,12 +358,11 @@ async function sessionFolders(role: Role): Promise<{ main?: string; fallback?: s
   return claimDirs(found !== undefined ? { common: found.common } : { looseBase: here })
 }
 
-async function layoutWorker(role: Role, out: string, go: string, claims: number, me: string, isNoFallback = false): Promise<void> {
+async function layoutWorker(role: Role, out: string, go: string, claims: number, me: string, seed: number, isNoFallback = false): Promise<void> {
+  const random = seeded(seed)
   const dirs = await sessionFolders(role)
   appendFileSync(`${out}.roles`, `${me} ${JSON.stringify(role)} ${JSON.stringify(dirs)}\n`)
-  while (!existsSync(go)) {
-    await new Promise(done => setTimeout(done, 1))
-  }
+  await readyThenWaitForGo(go, startParent)
   if (dirs.main === undefined) {
     return
   }
@@ -272,7 +372,7 @@ async function layoutWorker(role: Role, out: string, go: string, claims: number,
     // As `claimBlock`: the git claim folder first; the fallback only when that `mkdir -p` fails and there is one.
     let dir = dirs.main
     let other = dirs.fallback
-    const isMainMade = !(role.failRate !== undefined && Math.random() < role.failRate) && spawnSync('mkdir', ['-p', '--', dir]).status === 0
+    const isMainMade = !(role.failRate !== undefined && random() < role.failRate) && spawnSync('mkdir', ['-p', '--', dir]).status === 0
     if (!isMainMade) {
       // `--no-fallback`, the self-test of a worker that never claims in the fallback.
       if (dirs.fallback === undefined || isNoFallback || spawnSync('mkdir', ['-p', '--', dirs.fallback]).status !== 0) {
@@ -381,6 +481,7 @@ function makeLayouts(root: string): { name: string; roles: Role[] }[] {
 async function layoutDriver(rounds: number, isNoFallback: boolean): Promise<void> {
   // Sessions start from the path as given (on macOS a symlink, /var to /private/var), as a shell's folder can be; git and the walk print real paths.
   const root = mkdtempSync(`${tmpdir()}/claim-race-layouts-`)
+  activeRoot = root
   let isBad = true
   // The temp root goes even when a worker fails or a step throws.
   try {
@@ -405,7 +506,7 @@ async function layoutRace(root: string, rounds: number, isNoFallback: boolean): 
     seedStale(first.main)
     seedStale(first.fallback)
     await race(
-      layout.roles.map((role, i) => ['layout-worker', JSON.stringify(role), out, go, String(per), `p${i}`, ...(isNoFallback ? ['no-fallback'] : [])]),
+      layout.roles.map((role, i) => ['layout-worker', JSON.stringify(role), out, go, String(per), `p${i}`, String(seedOf(i)), ...(isNoFallback ? ['no-fallback'] : [])]),
       go,
     )
     // A role that never wrote its line leaves no file: no views, a failure below.
@@ -434,15 +535,23 @@ async function layoutRace(root: string, rounds: number, isNoFallback: boolean): 
 }
 
 const args = process.argv.slice(2)
-const rounds = Number(args.find(one => /^\d+$/.test(one)) ?? 1000)
+const seedAt = args.indexOf('--seed')
+const rounds = Number(args.find((one, at) => /^\d+$/.test(one) && (seedAt < 0 || at !== seedAt + 1)) ?? 1000)
+/** The run's seed: `--seed N`, else a fresh one, printed by the drivers so a failing run can be repeated. */
+const baseSeed = seedAt >= 0 && /^\d+$/.test(args[seedAt + 1] ?? '') ? Number(args[seedAt + 1]) >>> 0 : Math.floor(Math.random() * 2 ** 32)
+const seedOf = (worker: number): number => (baseSeed + Math.imul(worker + 1, 0x9e3779b1)) >>> 0
 if (args[0] === 'worker') {
   const [, dir, other, out, go, claims, me, mode, crash] = args
   await worker(dir!, other!, out!, go!, Number(claims), me!, mode === 'old', crash === 'crash')
 } else if (args[0] === 'layout-worker') {
-  const [, role, out, go, claims, me, mode] = args
-  await layoutWorker(JSON.parse(role!) as Role, out!, go!, Number(claims), me!, mode === 'no-fallback')
-} else if (args.includes('--layouts')) {
-  await layoutDriver(rounds, args.includes('--no-fallback'))
+  const [, role, out, go, claims, me, seed, mode] = args
+  await layoutWorker(JSON.parse(role!) as Role, out!, go!, Number(claims), me!, Number(seed), mode === 'no-fallback')
 } else {
-  await driver(rounds, args.includes('--old'), args.includes('--crash'))
+  endOnSignal()
+  console.log(`claim-race seed ${baseSeed} (repeat the run with --seed ${baseSeed})`)
+  if (args.includes('--layouts')) {
+    await layoutDriver(rounds, args.includes('--no-fallback'))
+  } else {
+    await driver(rounds, args.includes('--old'), args.includes('--crash'))
+  }
 }

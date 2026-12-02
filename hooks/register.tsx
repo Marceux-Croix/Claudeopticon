@@ -14,9 +14,11 @@ import { onSessionStart } from './session-start-hook'
 import { runStatus } from './status-command'
 import { start } from './tick-loop'
 import { moveTicket } from './ticket-move'
+import { S } from './state'
 import { freshTodoFiles, scan } from './todo-scan'
 import { burnInOrder, unlessStoreWaits } from './token-burn'
 import { flushSaves } from './kept-store'
+import { flushWithin } from './save-cadence'
 import { onToolCall } from './tool-call-hook'
 import { onTurnComplete, onTurnStep } from './turn-hooks'
 
@@ -60,10 +62,12 @@ export const register: Register = (on, options) => {
   })
   on('tool.call', ($, e, next) => onToolCall($, e, next, PROGRESS_TOOL))
   on('prompt.submit', async ($, e, next) => {
+    // Read before onPromptSubmit, which marks the turn running: a prompt typed while a turn runs is queued behind it.
+    const isTurnRunning = S.orchestrator.isActive
     const submitted = await onPromptSubmit($, e, next, options.rules !== false)
     // A fresh scan, after the prompt's own work: the board may be empty before the first scan or one tick old.
     if (foundIssues.takesPrompt(e)) {
-      snapshotting = freshTodoFiles($).then(files => foundIssues.onPrompt(e, files))
+      snapshotting = freshTodoFiles($).then(files => foundIssues.onPrompt(e, files, isTurnRunning))
     }
 
     return submitted
@@ -83,20 +87,26 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     const done = await onTurnComplete($, e, next)
     await snapshotting
+    let files: Awaited<ReturnType<typeof freshTodoFiles>> | undefined
     if (foundIssues.takesTurn(e)) {
-      const nudge = foundIssues.onTurnEnd(e, await freshTodoFiles($))
+      files = await freshTodoFiles($)
+      const nudge = foundIssues.onTurnEnd(e, files)
       if (nudge !== undefined) {
         // Not awaited: the nudge runs as a turn of its own once the session is idle.
         void $.prompt.submit({ text: nudge }).catch(() => undefined)
       }
     }
+    // A prompt queued behind this turn takes its snapshot now, at the start of its own turn.
+    if (e.agentId === undefined && foundIssues.hasWaiting()) {
+      foundIssues.onMainTurnClosed(files ?? (await freshTodoFiles($)))
+    }
 
     return done
   })
 
-  // The session's end stores what changed since the last save.
+  // The session's end stores what changed since the last save, within the budget the end's chain has left.
   on('session.end', async ($, e, next) => {
-    await unlessStoreWaits(flushSaves($))
+    await unlessStoreWaits(flushWithin($, () => flushSaves($), next.budget))
 
     return next(e)
   })

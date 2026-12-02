@@ -123,3 +123,25 @@ test('an aborted, an error and a refusal turn end read no todo file', async ($, 
   }
   expect(reads() - before).toBe(0)
 })
+
+// ---------------------------------------------------------------- a prompt queued while a turn runs
+// Property: a prompt typed while a turn runs does not take its snapshot inside that turn, so the turn's end still names
+// the tickets the turn made, and the queued prompt's own turn starts from the files as that turn left them.
+test('a prompt queued while a turn runs leaves the running turn its snapshot, and takes its own when that turn ends', async ($, on) => {
+  const repo = quietRepo($, on)
+  await $.prompt.submit({ text: 'fix the parser', asUser: true } as never)
+  await sleep(20)
+  // The running turn makes a ticket, then the user types a second prompt before the turn ends.
+  repo.files[repo.T] = `${repo.OLD}\n- [ ] #T0003 made in the first turn`
+  mtimes[repo.T] = 9
+  await $.prompt.submit({ text: 'also check the docs', asUser: true } as never)
+  await sleep(20)
+  await answerEnd($)
+  await sleep(30)
+  expect(repo.nudges()).toHaveLength(1)
+  expect(repo.nudges()[0]).toContain('#T0003')
+  // The queued prompt's turn makes nothing new: its snapshot holds, so its end names nothing.
+  await answerEnd($, { turnId: 't2' })
+  await sleep(30)
+  expect(repo.nudges()).toHaveLength(1)
+})

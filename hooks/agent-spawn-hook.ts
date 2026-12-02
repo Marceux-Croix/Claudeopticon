@@ -10,6 +10,7 @@ import { hideSecretLines } from './secrets'
 import { matchNewAgents, refreshAgents } from './agent-refresh'
 import { setRows } from './agent-rows'
 import { S, endedHere, matchFailures, matchedAgents, nudgedAgents, waitingHere } from './state'
+import { toastFailure } from './toasts'
 import { unlessStoreWaits } from './token-burn'
 
 export async function onAgentSpawn($: EngineInterface, e: AgentSpawnInput, next: Next<'agent.spawn', AgentSpawnInput, AgentSpawnResult, { 'agent.spawn': AgentSpawnInput }>, progressTool: string, progressNote: string) {
@@ -43,8 +44,9 @@ export async function onAgentSpawn($: EngineInterface, e: AgentSpawnInput, next:
       // Not awaited while the store is stalled: a store that never answers never holds the Agent tool.
       await unlessStoreWaits(refreshAgents($))
     }
-  } catch {
-    // A failed redraw must never cost the spawn its answer.
+  } catch (error) {
+    // The spawn keeps its answer whatever fails here, but the user is told: the agent shows at the next refresh that lists it.
+    toastFailure($, 'add the new agent to the pane at once (it shows at the next refresh)')(error)
   }
 
   return spawned

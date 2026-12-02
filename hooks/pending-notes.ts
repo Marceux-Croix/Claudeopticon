@@ -7,6 +7,7 @@ import type { PendingNotes } from './claude-notes'
 import { claimNotes, deferredNote, endedNote, movesNote, numberedNote, removedNote, renameNote, stoppedNote, unstoppedNote, withoutTold } from './claude-notes'
 import { clockText } from './peer-sessions'
 import { linkOne } from './links'
+import { pruneTo } from './key-prune'
 import { S, nudgedAgents } from './state'
 
 /** The lists of note lines waiting for Claude, as they are now: what queuedNotes builds from them now. */
@@ -88,16 +89,56 @@ export function noteEnds(before: readonly AgentRow[], after: readonly AgentRow[]
   })
 }
 
+/** The most "not stopped" notes that wait for Claude at once; the agents over it stay due and are named after the waiting ones are told. */
+export const UNSTOPPED_NOTES_MAX = 5
+
+/** The unstopped note queued for each agent, by agent ID, so a stop or a resume can take it back. */
+const unstoppedNoteOf = new Map<string, string>()
+
+/** The agents whose unstopped note still waits for Claude. */
+const waitingUnstopped = (): string[] => [...unstoppedNoteOf].filter(([, note]) => pendingEnded.includes(note)).map(([id]) => id)
+
 /**
  * Queues one note for each agent in `due`: finished, listed as completed and still open. `rows` give its pane
- * label and the time it finished.
+ * label and the time it finished. At most UNSTOPPED_NOTES_MAX notes wait at once. Returns the IDs it queued: the
+ * caller marks those named; an ID with no row, or over the cap, stays due.
  */
-export function noteUnstopped(rows: readonly AgentRow[], due: readonly string[], time: number): void {
+export function noteUnstopped(rows: readonly AgentRow[], due: readonly string[], time: number): string[] {
+  const queued: string[] = []
+  let waiting = waitingUnstopped().length
   for (const id of due) {
     const index = rows.findIndex(row => row.id === id)
     const row = rows[index]
-    if (row !== undefined) {
-      pendingEnded = [...pendingEnded, unstoppedNote(agentLabel(index), id, clockText(row.endedAt ?? row.idleSince ?? time))]
+    if (row === undefined || waiting >= UNSTOPPED_NOTES_MAX) {
+      continue
     }
+    const note = unstoppedNote(agentLabel(index), id, clockText(row.endedAt ?? row.idleSince ?? time))
+    unstoppedNoteOf.set(id, note)
+    pendingEnded = [...pendingEnded, note]
+    queued.push(id)
+    waiting += 1
   }
+
+  return queued
+}
+
+/**
+ * Takes back the unstopped note of each agent that is not a finished, open agent in `listed` any more (stopped, resumed,
+ * waiting on its own background work, gone): a "not stopped" note told then could send a TaskStop to live work.
+ */
+export function dropUnstopped(listed: readonly { id: string; status: string }[], held: ReadonlySet<string>): void {
+  const open = new Set(listed.filter(info => info.status === 'completed' && !held.has(info.id)).map(info => info.id))
+  for (const [id, note] of [...unstoppedNoteOf]) {
+    if (open.has(id)) {
+      continue
+    }
+    unstoppedNoteOf.delete(id)
+    pendingEnded = pendingEnded.filter(one => one !== note)
+  }
+}
+
+/** Drops the per-agent note maps of agents gone from the rows: the ended and unstopped notes by agent ID. */
+export function pruneEndedNotes(isAgent: (id: string) => boolean): void {
+  pruneTo(endedNoteOf, isAgent)
+  pruneTo(unstoppedNoteOf, isAgent)
 }

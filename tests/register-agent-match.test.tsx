@@ -26,3 +26,19 @@ test('a queued ticket is offered to the model match of an agent that names no ti
   // Queued tickets come before open ones.
   expect(prompt.indexOf('Cache cleanup')).toBeLessThan(prompt.indexOf('Something unrelated'))
 })
+
+test('a failure while the new agent is put on the pane tells the user once and leaves the spawn its answer', async ($, on) => {
+  const toasts: string[] = []
+  // No clock answers: `$.clock.now()` fails inside the spawn hook, before the row is made.
+  on('fs.exists', () => ({ value: false }))
+  on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'm1' }))
+  on('ui.toast', (_$, e) => {
+    toasts.push(String((e as unknown as { text?: unknown }).text))
+
+    return { value: undefined } as never
+  })
+  const spawned = await $.agent.spawn({ prompt: 'Work', description: 'Close database connections', subagentType: 'engineer' } as never)
+  expect(spawned.agentId).toBe('m1')
+  const told = toasts.filter(text => text.includes('add the new agent to the pane'))
+  expect(told).toHaveLength(1)
+})

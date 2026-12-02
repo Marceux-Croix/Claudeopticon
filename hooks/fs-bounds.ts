@@ -3,8 +3,8 @@
 import type { EngineInterface } from 'claude-code'
 import { clock } from './card-format'
 import { normPath } from './path-forms'
-import { inTime, NoAnswer, RUN_LIMIT_MS, TIMED_OUT } from './time-limit'
-import { timedOutTold } from './state'
+import { failAfter, inTime, NoAnswer, RUN_LIMIT_MS, STORE_LIMIT_MS, TIMED_OUT } from './time-limit'
+import { stalledKeys, timedOutTold } from './state'
 import { showToast } from './toasts'
 
 /**
@@ -12,8 +12,11 @@ import { showToast } from './toasts'
  * own, and the files may sit on a network mount or a stuck volume; a read that never answers would hold the
  * scan, and with it every later scan, for the whole session. An unanswered read rejects with NoAnswer, so it is
  * a failed read: never a missing file, an empty file or an empty folder. Use it only where a rejection already
- * means "could not be read". The call itself is not stopped; its late result is dropped. Writes are not bounded:
- * a write that gave no answer may still land, and a retry would not know.
+ * means "could not be read". The call itself is not stopped; its late result is dropped. The writes of a todo file are
+ * never go through it: they are not bounded, because a write that gave no answer may still land, and a retry would not
+ * know. The session file's own writes (session-file.ts, through `fsTimed`, which uses `fsBounded`) are bounded on purpose:
+ * each is a whole file under a temporary name of its own, so a late one never lands over a newer file, and the queue of
+ * writes must end for the saves and the flush to end.
  */
 export function fsBounded<T>($: EngineInterface, call: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -33,6 +36,32 @@ export function fsBounded<T>($: EngineInterface, call: () => Promise<T>): Promis
         },
       )
   })
+}
+
+/**
+ * One call of the session file (an fs call or a command) under the store's time limit, as `storeCall` is bounded: a call
+ * that gives no answer within STORE_LIMIT_MS rejects with NoAnswer and marks `key` in `stalledKeys`, so the hooks stop
+ * waiting on saves while it hangs (the stall guard of the store covers the file too); any answer clears the mark. The
+ * fs bound (RUN_LIMIT_MS) stays inside it, which ends the call for good.
+ */
+export function fsTimed<T>($: EngineInterface, key: string, call: () => Promise<T>): Promise<T> {
+  return Promise.resolve()
+    .then(() => failAfter(fsBounded($, call), STORE_LIMIT_MS, (ms, fire) => $.clock.after(ms, fire)))
+    .then(
+      value => {
+        stalledKeys.delete(key)
+
+        return value
+      },
+      (error: unknown) => {
+        if (error instanceof NoAnswer) {
+          stalledKeys.add(key)
+        } else {
+          stalledKeys.delete(key)
+        }
+        throw error
+      },
+    )
 }
 
 /** How long one bucket of fs calls takes new calls: a call waits between RUN_LIMIT_MS minus this and RUN_LIMIT_MS. */
@@ -90,11 +119,12 @@ export function realOf($: EngineInterface, path: string): Promise<string | undef
 /**
  * Runs an outside command with a time limit: undefined when it fails to start, and
  * `TIMED_OUT` when it does not return within `RUN_LIMIT_MS`, so a call that hangs (a Finder
- * permission dialog, a stuck git) never holds the writer lock for good.
+ * permission dialog, a stuck git) never holds the writer lock for good. The engine kills the child
+ * one second after that (`timeoutMs`), so a command the mod gave up on does not run on.
  */
 export function runInTime($: EngineInterface, argv: string[], options?: { cwd?: string }): Promise<Awaited<ReturnType<EngineInterface['process']['run']>> | undefined | typeof TIMED_OUT> {
   const work = Promise.resolve()
-    .then(() => (options === undefined ? $.process.run(argv) : $.process.run(argv, options)))
+    .then(() => $.process.run(argv, { ...options, timeoutMs: RUN_LIMIT_MS + 1000 }))
     .catch(() => undefined)
 
   return inTime(work, RUN_LIMIT_MS, (ms, fire) => $.clock.after(ms, fire))

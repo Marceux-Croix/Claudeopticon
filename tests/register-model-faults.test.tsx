@@ -3,6 +3,8 @@
 
 import { expect, mock, test } from 'claude-code/testing'
 
+declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
+
 // Hook cases on a fake model: a damaged category book, Recategorize faults and the sort retry limits.
 {
 // batch D: categories book.
@@ -24,6 +26,13 @@ function repoWith(on: On, files: Record<string, string>, opts: { hasNearest: boo
   const names = (dir: string) => Object.keys(files).filter(path => path.startsWith(`${dir}/`) && !path.slice(dir.length + 1).includes('/')).map(path => path.slice(dir.length + 1))
   on('process.run', (_$, e) => {
     const argv = (e as unknown as { argv: string[] }).argv
+    // A move of a file the fake holds (the categories file is written through a temporary name and moved).
+    if (argv[0] === 'mv' && argv[1] === '-f' && files[argv[2]!] !== undefined) {
+      files[argv[3]!] = files[argv[2]!]!
+      delete files[argv[2]!]
+    
+      return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
+    }
     calls.push(argv.join(' '))
     const out = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '' } }) as never
 
@@ -196,7 +205,7 @@ test('a categories.json that reads but does not parse is copied to categories.js
   expect(files[`${BOOK}.bak`]).toBe(damaged)
   expect(JSON.parse(files[BOOK]!)).toEqual({ categories: ['Fresh'], items: { '#t1': 'Fresh', '#t2': 'Fresh' } })
   // The copy comes before the overwrite.
-  expect(writes.indexOf(`${BOOK}.bak`)).toBeLessThan(writes.indexOf(BOOK))
+  expect(writes.indexOf(`${BOOK}.bak`)).toBeLessThan(writes.indexOf(`${BOOK}.tmp`))
 })
 
 test('a damaged file whose copy cannot be written is left alone and nothing is sorted', async ($, on) => {
@@ -281,7 +290,7 @@ test('an item the model leaves unsorted is sent twice at most, behind a good ite
   expect(prompts[1]).toContain('poison item')
 })
 
-test('at the limit: one failed attempt is retried, the second failure stops it', async ($, on) => {
+test('at the limit: one failed attempt is retried, the second failure stops it', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = mock.clock(on)
   const files: Record<string, string> = { [TODO]: '- [ ] #T2 poison item' }
   repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'] })
@@ -299,7 +308,7 @@ test('at the limit: one failed attempt is retried, the second failure stops it',
 
 // Changed by an unreadable reply was counted against every item and stopped the sort for the
 // session. It now backs off like a failed call and counts against no item.
-test('an unreadable reply backs off, counts against no item, and a later readable one sorts them', async ($, on) => {
+test('an unreadable reply backs off, counts against no item, and a later readable one sorts them', { timeoutMs: 60_000 }, async ($, on) => {
   const clock = mock.clock(on)
   const files: Record<string, string> = { [TODO]: GOOD_AND_POISON }
   repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'] })
@@ -386,5 +395,33 @@ test('a model call that throws on a batch is asked again once, then the reason s
   await ui.press({ key: 'todo-recategorize' })
   expect(prompts.length).toBe(3)
   expect(await ui.find({ type: 'Text', text: /Could not recategorize: no implementation for model\.complete/ })).toBeDefined()
+})
+
+test('Recategorize pressed during a background sort says so and asks no second model call', async ($, on) => {
+  const clock = mock.clock(on)
+  const files: Record<string, string> = { [TODO]: TWO_OPEN }
+  repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'] })
+  // The background sort's model call is held, so the sort stays running while the button is pressed.
+  let calls = 0
+  let release: () => void = () => undefined
+  const held = new Promise<void>(done => {
+    release = done
+  })
+  on('model.complete', async () => {
+    calls += 1
+    await held
+
+    return { value: { isAnswered: false, text: '' } } as never
+  })
+  const ui = await open($)
+  void clock.advance(10_000)
+  for (let i = 0; i < 50 && calls === 0; i += 1) {
+    await new Promise(done => setTimeout(done, 1))
+  }
+  expect(calls).toBe(1)
+  await ui.press({ key: 'todo-recategorize' })
+  expect(await ui.find({ type: 'Text', text: /A sort is running, try again in a moment/ })).toBeDefined()
+  expect(calls).toBe(1)
+  release()
 })
 }

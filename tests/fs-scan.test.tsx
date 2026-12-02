@@ -1,8 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import { codeOnly } from './fs-scan'
-import { unroutedReads } from './read-scan'
-import { unroutedWrites } from './write-scan'
+import { unroutedReads, unusedReads } from './read-scan'
+import { unroutedWrites, unusedWrites } from './write-scan'
 
 /** Property: the lexer blanks comments and string text only; template holes, regular expressions and line numbers stay. */
 test('codeOnly blanks every comment and string text, and keeps all code where it was', () => {
@@ -174,4 +174,19 @@ test('run4 H2, H3, H4 a backtick, // or /* in JSX text hides no raw write or rea
   expect(codeOnly("const s = useState<string>('') /* y */", false, false, true)).toBe("const s = useState<string>('')        ")
   expect(codeOnly('const f = <T,>(x: T) => x // z', false, false, true)).toBe('const f = <T,>(x: T) => x     ')
   expect(codeOnly('const e = <p>{$.fs.read(p)}</p>', false, false, true)).toBe('const e = <p>{$.fs.read(p)}</p>')
+})
+
+/** Property: an allowed entry that exempts no call is named, so a stale entry cannot wait to exempt a later copy. */
+test('an allowed entry that matches no call is reported', () => {
+  const entry = { file: 'a.ts', fn: 'f', line: 'await $.fs.write(p, t)', reason: 'r' }
+  const used = { 'a.ts': 'async function f($) {\n  await $.fs.write(p, t)\n}' }
+  expect(unusedWrites(used, [entry])).toEqual([])
+  // The call was removed from the function.
+  expect(unusedWrites({ 'a.ts': 'async function f($) {\n}' }, [entry])).toEqual(['a.ts (in f): await $.fs.write(p, t)'])
+  // The line was edited, so the entry names a line that is not there.
+  expect(unusedWrites({ 'a.ts': 'async function f($) {\n  await $.fs.write(p, u)\n}' }, [entry])).toEqual(['a.ts (in f): await $.fs.write(p, t)'])
+  // The line moved to another function.
+  expect(unusedWrites({ 'a.ts': 'async function g($) {\n  await $.fs.write(p, t)\n}\nasync function f($) {}' }, [entry])).toEqual(['a.ts (in f): await $.fs.write(p, t)'])
+  // Reads use the same report.
+  expect(unusedReads({ 'b.ts': 'export {}' }, [{ file: 'b.ts', fn: 'g', line: 'x', reason: 'r' }])).toEqual(['b.ts (in g): x'])
 })

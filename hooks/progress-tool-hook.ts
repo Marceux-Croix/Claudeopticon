@@ -9,10 +9,14 @@ import { CLAIM_CHECK_MS, progressReply, readClaims, readProgress, readTitle } fr
 import { sanitizeSessionName } from './peer-sessions'
 import { hideTitle } from './secrets'
 import { setRows } from './agent-rows'
-import { claimTickets, releaseTickets } from './orchestrator-tickets'
+import { quoteTicket } from './claude-notes'
+import { claimTickets, releaseTickets, unmatchedRefs } from './orchestrator-tickets'
 import { redraw } from './pane-redraw'
 import { S, claimCheckedAt, orchTickets } from './state'
 import { scan } from './todo-scan'
+
+/** Refs as the reply quotes them: data from the model's own call, cut and with no raw line break. */
+const quoted = (refs: readonly string[]): string => refs.map(ref => quoteTicket(ref, 60)).join(', ')
 
 export async function onProgressCall($: EngineInterface, e: ToolCallInput) {
   const id = e.agentId
@@ -31,10 +35,16 @@ export async function onProgressCall($: EngineInterface, e: ToolCallInput) {
   }
   // The main conversation gives up claims it holds: tickets it queued for another session, or only to order the work.
   const released = id === undefined ? readClaims({ items: input.release }) : undefined
+  // Refs that name no open ticket: the reply says so, never "Noted." for a report that did nothing.
+  const missed: string[] = []
   if (released !== undefined) {
     await scan($).catch(() => undefined)
-    if (releaseTickets(released)) {
+    const result = releaseTickets(released)
+    if (result.isChanged) {
       redraw($)
+    }
+    if (result.unmatched.length > 0) {
+      missed.push(`Not released, no open ticket matches: ${quoted(result.unmatched)}.`)
     }
   }
   if (id === undefined && claims !== undefined) {
@@ -42,6 +52,10 @@ export async function onProgressCall($: EngineInterface, e: ToolCallInput) {
     await scan($).catch(() => undefined)
     const open = [...S.todoFiles.filter(file => file.isArchived !== true).flatMap(file => file.items.map(item => ({ key: keptKey(file, item), item })))].filter(one => one.item.status !== 'completed')
     claimTickets($, bestMatches(open, claims).map(one => one.key))
+    const unclaimed = unmatchedRefs(open, claims)
+    if (unclaimed.length > 0) {
+      missed.push(`Not claimed, no open ticket matches: ${quoted(unclaimed)}.`)
+    }
   }
   // Only the main conversation titles its own assignment; a helper's title is ignored. It is
   // kept only while the orchestrator owns a ticket.
@@ -49,7 +63,7 @@ export async function onProgressCall($: EngineInterface, e: ToolCallInput) {
     S.orchTitle = title
     redraw($)
   }
-  let reply = 'Noted.'
+  let reply = missed.length > 0 ? missed.join(' ') : 'Noted.'
   if (id !== undefined) {
     const time = await $.clock.now()
     // Timed with elapsedSince: a clock set back restarts the wait, it never stops the check for its length.

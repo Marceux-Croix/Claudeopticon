@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.16
+
+### Changes
+
+- A ticket's `?` button asks Claude to start its status update with a sentence or two on what the ticket covers and what its goal is, then what is done, what runs now and what is left.
+
 ## 1.1.15
 
 ### Fixes

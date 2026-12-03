@@ -114,7 +114,7 @@ Tickets have small buttons on the bottom edge: each a glyph centered on a rounde
 | Button | On | What it does |
 | --- | --- | --- |
 | `⋙` Send to Claude | Open and queued tickets not yet sent | Sends the item to Claude as the next work, not as an interruption: Claude finishes the step it is on, marks the item in progress, and hands it to a helper agent unless it takes only a few tool calls. An item that does not depend on the current work gets its agent at once, to run alongside. |
-| `?` Ask Claude for a status update | Every ticket, in every column | Asks Claude for a short report in the chat. It starts no new work. |
+| `?` Ask Claude for a status update | Every ticket, in every column | Asks Claude for a short report in the chat: first what the ticket covers and its goal, in a sentence or two, then what is done, what runs now and what is left. It starts no new work. |
 | `≡` Move to queued | Open tickets | Moves the ticket by hand. |
 | `◐` Mark in progress | Open and queued tickets | Moves the ticket by hand. |
 | `✓` Mark done | Open, queued and in-progress tickets | Moves the ticket by hand. The mod then archives it. |

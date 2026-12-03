@@ -120,3 +120,13 @@ test('the send prompt asks for the item next, not as an interruption, and for an
   expect(sent).toContain('If it does not depend on your current work, dispatch that agent now')
   expect(sent).not.toContain('Build or process it now')
 })
+
+/** Property: the status prompt asks first for what the ticket covers and its goal, then for its status, and starts no work. */
+test('the status prompt asks for what the ticket covers and its goal before the status', () => {
+  const lines = statusPrompt('A.md', 'Ship the new parser').split('\n')
+  const summary = lines.findIndex(line => line.includes('what the ticket covers and what its goal is'))
+  const status = lines.findIndex(line => line.includes('what is done, what is running now'))
+  expect(summary).toBeGreaterThan(-1)
+  expect(status).toBeGreaterThan(summary)
+  expect(lines.join('\n')).toContain('Do not start new work on it.')
+})

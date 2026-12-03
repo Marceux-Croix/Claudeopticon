@@ -67,14 +67,18 @@ export function moveQuestion(path: string, item: TodoItem, to: ItemStatus, reaso
   return `Claude asks to move "${ticketSummary(noteName(item.text), 120)}" (${noteName(path)}) from ${from} to ${STATUS_WORDS[to]}.${isUserMove ? ' You moved it by hand.' : ''}${said} Allow this move?`
 }
 
-/** The prompt a ticket in progress sends: a short status update in the chat, and no new work. Quoted as ticketPrompt is. */
+/**
+ * The prompt a ticket's `?` sends: a brief summary of what the ticket covers and its goal, then a short status update in
+ * the chat, and no new work. Quoted as ticketPrompt is.
+ */
 export function statusPrompt(path: string, text: string): string {
   return [
     `Give me a short status update on this todo item from ${quoteName(path)}:`,
     '',
     visibleText(text),
     '',
-    'Say what is done, what is running now (name any agent on it), and what is left. Check the work itself, not only the todo line. Do not start new work on it.',
+    'First, in one or two sentences, say what the ticket covers and what its goal is.',
+    'Then say what is done, what is running now (name any agent on it), and what is left. Check the work itself, not only the todo line. Do not start new work on it.',
   ].join('\n')
 }
 

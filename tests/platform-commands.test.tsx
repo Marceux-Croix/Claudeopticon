@@ -28,7 +28,7 @@ test('trashReason lists each command, and says nothing was tried when none was',
   expect(trashReason(['powershell.exe: exited 3'], true, 'Linux')).toContain('powershell.exe: exited 3')
 })
 
-// ---------------------------------------------------------------- (G1)
+// ---------------------------------------------------------------- 
 // Property: with no uname answer, a Mac is told by a file every macOS has, not only by /usr/bin/trash.
 
 test('platformFrom keeps the uname answer, else takes Darwin only from a macOS sign', () => {
@@ -36,11 +36,11 @@ test('platformFrom keeps the uname answer, else takes Darwin only from a macOS s
   expect(platformFrom('Darwin', false)).toBe('Darwin')
   expect(platformFrom('', true)).toBe('Darwin')
   expect(platformFrom('', false)).toBe('')
-  // Files every macOS ships. (H3: /usr/bin/trash is no longer a sign; trash-cli installs it on Linux.)
+  // Files every macOS ships. (/usr/bin/trash is no longer a sign; trash-cli installs it on Linux.)
   expect(MAC_SIGNS).toEqual(['/usr/bin/sw_vers', '/usr/bin/osascript'])
 })
 
-// ---------------------------------------------------------------- (H3)
+// ---------------------------------------------------------------- 
 // Property: a file that trash-cli installs on Linux is no sign of macOS.
 
 test('MAC_SIGNS holds only files macOS ships, never /usr/bin/trash (trash-cli puts it on Linux)', () => {

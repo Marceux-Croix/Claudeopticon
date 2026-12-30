@@ -28,7 +28,7 @@ test('a press from an out-of-date board is refused: the keyed line must have the
   const after = '- [~] Fix it\n- [ ] Fix it'
   const drawn = parseTodo(before)
   const second = { key: itemKey(drawn[1]!), drawn: { text: drawn[1]!.text, status: drawn[1]!.status } }
-  // The P025 state: the first line went, the board still shows the old second line (`[~]`).
+  // The state: the first line went, the board still shows the old second line (`[~]`).
   expect(isDrawnLine(after, second.key, second.drawn)).toBe(false)
   expect(setBox(after, second.key, 'completed', second.drawn)).toBeUndefined()
   // At the limit: the last line of the drawn board, after a line was added above every identical one.
@@ -116,7 +116,7 @@ const drawnOf = (text: string, n: number) => {
  * Property: a press from an out-of-date board never writes another section's identical line, also
  * when the two sections have the same heading text or are marked only by prose lines.
  */
-test('VJ-025a two sections with the same heading text: a stale press is refused', () => {
+test('two sections with the same heading text: a stale press is refused', () => {
   const before = '## Tasks\n- [ ] Write tests\n  - note: jest\n## Tasks\n- [ ] Write tests\n  - note: pytest'
   const first = drawnOf(before, 0)
   const after = '## Tasks\n## Tasks\n- [ ] Write tests\n  - note: pytest'
@@ -134,7 +134,7 @@ test('VJ-025a two sections with the same heading text: a stale press is refused'
   expect(setBox(before, first.key, 'in_progress', first.drawn)).toBe(before.replace('- [ ] Write tests', '- [~] Write tests'))
 })
 
-test('VJ-025b sections marked by prose lines: a stale press is refused when the count of identical lines changed', () => {
+test('sections marked by prose lines: a stale press is refused when the count of identical lines changed', () => {
   const before = 'Frontend:\n- [ ] Write tests\nBackend:\n- [ ] Write tests'
   const first = drawnOf(before, 0)
   // The first line went: the stale key names the Backend line.
@@ -166,7 +166,7 @@ const keptOf = (text: string, n: number) => {
  * Property: a press on a line with no ID that shares its key is refused when the text the
  * board read changed, also when the count and the rank of the identical lines stayed the same.
  */
-test('L3R3-025m one identical line moved under prose labels, count unchanged: the stale press is refused', () => {
+test('one identical line moved under prose labels, count unchanged: the stale press is refused', () => {
   // The defect behind a valid first case (prose labels, the first moved to the end).
   const before = 'Frontend:\n- [ ] Write tests\nBackend:\n- [ ] Write tests'
   const first = keptOf(before, 0)
@@ -199,14 +199,14 @@ test('L3R3-025m one identical line moved under prose labels, count unchanged: th
  * Property: a key unique in the file, when drawn and now, needs no place: a parent heading
  * added above it never refuses the press. A key that was or is shared still does.
  */
-test('L3R3-8b a parent heading added above a unique ticket does not refuse its press', () => {
+test('a parent heading added above a unique ticket does not refuse its press', () => {
   const two = keptOf('## Work\n- [ ] #T1 Fix\n- [ ] #T2 Docs', 1)
   expect(isDrawnLine('# Project\n## Work\n- [ ] #T1 Fix\n- [ ] #T2 Docs', two.key, two.drawn)).toBe(true)
   expect(setBox('# Project\n## Work\n- [ ] #T1 Fix\n- [ ] #T2 Docs', two.key, 'in_progress', two.drawn)).toBe('# Project\n## Work\n- [ ] #T1 Fix\n- [~] #T2 Docs')
   // A key that is no longer unique (an identical line added above) still checks the place.
   const lone = keptOf('Backend:\n- [ ] Write tests', 0)
   expect(isDrawnLine('- [ ] Write tests\nBackend:\n- [ ] Write tests', lone.key, lone.drawn)).toBe(false)
-  // A key that was shared and is unique now still checks the place (VJ-025a: one of two lines went).
+  // A key that was shared and is unique now still checks the place (one of two lines went).
   const shared = keptOf('## Tasks\n- [ ] Write tests\n  - note: jest\n## Tasks\n- [ ] Write tests\n  - note: pytest', 0)
   expect(isDrawnLine('## Tasks\n## Tasks\n- [ ] Write tests\n  - note: pytest', shared.key, shared.drawn)).toBe(false)
 })

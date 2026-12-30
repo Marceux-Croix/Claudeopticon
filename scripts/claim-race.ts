@@ -9,7 +9,7 @@
  * real file system as the engine does (`fs.list` gives `mtimeMs` 0 for a directory; the time comes from `fs.stat`),
  * so a claim's age, and the `made` and `taken` answers of `mkdir`, are the ones the mod uses. The decision on a
  * failed `mkdir` (exit 1 and nothing there is `failed`, a time-out is `failed`) is covered by
- * tests/register-h2-claim-blocks.test.tsx. The random `mkdir -p` failures of `--layouts` come from a seeded
+ * tests/register-claim-blocks.test.tsx. The random `mkdir -p` failures of `--layouts` come from a seeded
  * generator: the seed is printed at the start, and `--seed N` repeats a run. The driver starts every worker, waits
  * until each has loaded (a `ready` line), then writes the `go` file. A worker ends when its driver is gone or no
  * `go` comes in 60 s; the driver ends its workers and removes the temp folder on SIGINT and SIGTERM (after a SIGKILL
@@ -95,7 +95,7 @@ const fakeEngine = {
   clock: { after: (ms: number, fire: () => void) => void setTimeout(fire, ms).unref() },
 } as unknown as EngineInterface
 
-/** The claim calls the engine makes. The port's decision on `mkdir`'s exit code is also covered by tests/register-h2-claim-blocks.test.tsx. */
+/** The claim calls the engine makes. The port's decision on `mkdir`'s exit code is also covered by tests/register-claim-blocks.test.tsx. */
 const realPort: ClaimPort = claimPort(fakeEngine)
 
 /**

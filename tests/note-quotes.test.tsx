@@ -24,8 +24,8 @@ test('quoteName gives one line in quotes: controls a space, a quote escaped', ()
   expect(JSON.parse(quoteName(`a${PS}b\tc`))).toBe('a b c')
 })
 
-/** Property (batch M): NEL, VT and FF, line terminators that JSON.stringify leaves raw or that a reader breaks on, are a space. */
-test('V181 lineSafe and quoteText make NEL, VT and FF a space, which JSON.stringify keeps raw', () => {
+/** Property: NEL, VT and FF, line terminators that JSON.stringify leaves raw or that a reader breaks on, are a space. */
+test('lineSafe and quoteText make NEL, VT and FF a space, which JSON.stringify keeps raw', () => {
   const NEL = String.fromCharCode(0x85)
   // The defect: JSON.stringify leaves NEL raw.
   expect(JSON.stringify(`a${NEL}b`)).toBe(`"a${NEL}b"`)

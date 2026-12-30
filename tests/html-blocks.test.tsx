@@ -4,7 +4,7 @@ import { HTML_STARTS, htmlEnds, htmlStart } from '../hooks/html-blocks'
 import { SMALL } from './fixtures/pattern-growth'
 import { stepCounter } from './fixtures/regex-steps'
 
-// ---------------------------------------------------------------- (batch M)
+// ---------------------------------------------------------------- 
 
 /**
  * Property: a line starts an HTML block exactly when CommonMark 0.31.2 starts one (types 1 to 7), with the

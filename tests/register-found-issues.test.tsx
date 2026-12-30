@@ -54,7 +54,7 @@ for (const line of ['- [ ] #T0002 new item (blocked: needs X)', '- [ ] #T0002 ne
   })
 }
 
-// ---------------------------------------------------------------- (review B, F1 to F3)
+// ----------------------------------------------------------------
 
 /** A fake repo with two old open tickets, a prompt hook that records prompt texts, and an answer below the turn end. */
 function quietRepo($: TestApi, on: OnApi, log?: string[]) {

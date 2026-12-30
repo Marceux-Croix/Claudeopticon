@@ -24,20 +24,48 @@ node --import ./scripts/ts-resolve.mjs scripts/check-writes.ts
 - `check-reads.ts` fails on any `fs.read` of a todo file that does not go through `readTodo`, any read that turns a failure into an empty value, and any way around the `fs.read(` text.
 - `check-writes.ts` fails on any `fs.write` of a todo file that does not go through `writeIfUnchanged`, and any way around the `fs.write(` text. A todo change made by a process command (`mv`, `rm`) is not seen by either scan. Both also fail on an allowed entry that exempts no call.
 
-Two more checks run by hand, when you change the matching part. `check-modules.ts` fails when a `hooks/*.ts` or `hooks/*.tsx` file is named in neither CONTRIBUTING.md nor `docs/how-it-works.md`, and when a name in the module list or in a table row is no file in `hooks/`. `check-versions.ts` fails when `plugin.json` and `marketplace.json` name different versions. `claim-race.ts` races real processes over the ID claim folders (`node --import ./scripts/ts-resolve.mjs scripts/claim-race.ts 300` and `... scripts/claim-race.ts --layouts 200`; each exits 0; `--old`, `--crash` (a failed worker) and `--layouts --no-fallback` exit 1 to show that the check finds the defect; each run prints its seed, and `--seed N` repeats a run).
+### Extra checks
 
-The scripts run on plain Node 22.18 or later. `scripts/ts-resolve.mjs` adds the `.ts` to relative imports, so there is no `npx` and no download. A new read or write of a file that is no todo file goes in the allowed list in `tests/read-scan.ts` or `tests/write-scan.ts`, with its reason.
+Run these when you change the matching part.
 
-Add a test for each change in behavior, in the test file of the module you change: `tests/<module>.test.tsx` for `hooks/<module>.ts`, or the `tests/register*.test.tsx` file that runs its cases through the fake engine (many older modules have no file of their own). A case that needs the fake engine goes in a `tests/register*.test.tsx` file.
+| Script | Fails or checks |
+| --- | --- |
+| `scripts/check-modules.ts` | A `hooks/*.ts` or `hooks/*.tsx` file that CONTRIBUTING.md or `docs/how-it-works.md` does not name, and a listed name that is no file in `hooks/` |
+| `scripts/check-versions.ts` | `plugin.json` and `marketplace.json` name different versions |
+| `scripts/claim-race.ts` | Races real processes over the ID claim folders |
+
+Run the race with each of these. Each should exit 0:
+
+```bash
+node --import ./scripts/ts-resolve.mjs scripts/claim-race.ts 300
+node --import ./scripts/ts-resolve.mjs scripts/claim-race.ts --layouts 200
+```
+
+The options `--old`, `--crash` (a failed worker) and `--layouts --no-fallback` should exit 1, to show that the check finds the defect. Each run prints its seed, and `--seed N` repeats a run.
+
+The scripts run on plain Node 22.18 or later. `scripts/ts-resolve.mjs` adds `.ts` to relative imports, so there is no `npx` and no download.
+
+A new read or write of a file that is not a todo file goes in the allowed list in `tests/read-scan.ts` or `tests/write-scan.ts`, with its reason.
+
+### Tests
+
+Add a test for each change in behavior. Use `tests/<module>.test.tsx` for `hooks/<module>.ts`. Some older modules have no file of their own. Their cases run through a `tests/register*.test.tsx` file.
+
+Those files run the mod through a fake **engine** (the Claude Code runtime that runs the mod). Put any case that needs the fake engine there.
 
 ## Module layout
 
-Each file in `hooks/` has one responsibility, which its first line states. Before you add code, find the module for it. Put a new responsibility in a new file, with its own test file. A module has a test file at `tests/<module>.test.tsx`, or its cases run through a named `tests/register*.test.tsx` file (52 of the 146 modules have no file of their own and are tested that way).
+Each file in `hooks/` has one responsibility, which its first line states. Before you add code, find the module for it. Put a new responsibility in a new file, with its own test file.
 
-- `register.tsx` is the hooks module that `hooks.json` loads. It only wires: it registers the hooks and calls into the modules, and it holds the constants that `claude plugin validate` reads only from that file (the tool names and the pane ID). Never add logic to it.
-- A function that calls the engine takes `$` as its first argument and lives in the module of its responsibility. `claude plugin validate` follows `$` into the mod's own files, and it refuses a `$` put in an object or a closure state.
-- Session state that more than one module reads or writes is the object `S` in `state.ts` (a value that one module alone uses stays in that module). Never keep a copy of a value: read `S.name` at the point of use. Keep the imports acyclic.
+The rules:
+
+- `register.tsx` is the module that `hooks.json` loads. It only wires: it registers the **hooks** (functions the engine calls on events) and calls into the modules. It holds the constants that `claude plugin validate` reads only from that file (the tool names and the pane ID). Never add logic to it.
+- A function that calls the engine takes `$`, the engine handle, as its first argument, and lives in the module of its responsibility. `claude plugin validate` follows `$` into the mod's own files. It refuses a `$` put in an object or a closure state.
+- State that more than one module uses is the object `S` in `state.ts`. A value that one module alone uses stays there. Never keep a copy: read `S.name` where you use it. Keep imports acyclic.
 - The other modules hold pure logic, types and constants, and never take `$`.
+
+The modules by area (the **store** is the saved data all sessions share):
+
 - Todo text: `todo-markdown.ts`, `markdown-blocks.ts`, `html-blocks.ts`, `html-items.ts`, `html-regions.ts`, `item-lines.ts`, `item-tree.ts`, `example-end.ts`, `todo-read.ts`, `unread-files.ts`, `unread-folders.ts`, `ticket-ids.ts`, `numbering.ts`, `archive-blocks.ts`, `consolidate-text.ts`, `consolidate-marks.ts`, `told-notes.ts`, `duplicate-tickets.ts`, `ticket-boxes.ts`, `ticket-lookup.ts`, `stop-queue.ts`.
 - ID claims: `id-blocks.ts`, `block-claim.ts`, `git-file.ts`.
 - Folders, paths and limits: `repo-folders.ts`, `todo-file-names.ts`, `path-forms.ts`, `platform-commands.ts`, `write-lock.ts`, `time-limit.ts`, `utf8-check.ts`, `backoff.ts`, `key-prune.ts`, `clock-elapsed.ts`.
@@ -69,4 +97,13 @@ The images in `docs/images/` come from the real card code and the sample data in
 node --import ./scripts/ts-resolve.mjs scripts/render-cards.ts
 ```
 
-This writes `top.svg`, `orchestrator.svg`, `agents.svg`, `board.svg` and `pane.svg` in `docs/images/`. The script renders in UTC, so the images are the same on every machine. `scripts/render-hero.ts` renders the top card in each sample state and fuzz state at the widths the pane allows, and `scripts/render-crowd.ts` renders the top card, a ticket card and a list card with 12 owners, for a check by eye. Both run with the same `node --import ./scripts/ts-resolve.mjs` command and write to `.claude_work/` unless you give a folder. On macOS, `qlmanage -t -s 1440 -o <dir> <dir>/*.svg` turns the SVG files into PNG files to look at. No script makes `social-preview.png` (1280 by 640). Make it from `pane.svg` by hand when the top card changes.
+This writes `top.svg`, `orchestrator.svg`, `agents.svg`, `board.svg` and `pane.svg` in `docs/images/`. It renders in UTC, so the images are the same on every machine.
+
+`scripts/render-social.ts` renders `docs/images/social-preview.png` (the README banner and the GitHub link preview) from `pane.svg`, on macOS only. Run it after `render-cards.ts`, in the same `node --import ./scripts/ts-resolve.mjs` form.
+
+For a check by eye, two more scripts write to `.claude_work/` unless you give a folder:
+
+- `scripts/render-hero.ts` draws the top card in each sample and fuzz state at the widths the pane allows.
+- `scripts/render-crowd.ts` draws the top card, a ticket card and a list card with 12 owners.
+
+On macOS, `qlmanage -t -s 1440 -o <dir> <dir>/*.svg` turns the SVG files into PNG files.

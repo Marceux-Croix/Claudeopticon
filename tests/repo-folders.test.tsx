@@ -110,7 +110,7 @@ test('findTodoDirWith follows a separate git dir to the main checkout through co
   expect(await findTodoDirWith(fake({ '/sep/main.git/config': '[core]\n' }))).toBeUndefined()
 })
 
-// ---------------------------------------------------------------- (G1)
+// ---------------------------------------------------------------- 
 // Property: the main checkout is never an ancestor folder made up from a misread relative dir. Git
 // prints a relative dir against the session folder (git 2.54 from `sub/deep`: `../../.git`), so it is
 // read against the top plus `--show-prefix`. The shapes below are real git output.
@@ -146,7 +146,7 @@ test('a linked worktree is still told from a subfolder, with its main from the l
   expect(repoRoots('/wt\n/main/.git/worktrees/wt\n../../main/.git\nsrc/\n')).toEqual({ root: '/wt', main: '/main' })
 })
 
-// ---------------------------------------------------------------- (G1)
+// ---------------------------------------------------------------- 
 // Property: the first worktree listed is the main checkout only when it is a checkout, not the git dir
 // that git lists for a separate git dir; else the worktree is linked with no main, and its own folder
 // stays its trust root.
@@ -163,7 +163,7 @@ for (const [name, rev, list] of SEP_STATES) {
   })
 }
 
-// ---------------------------------------------------------------- (G1)
+// ---------------------------------------------------------------- 
 // Property: a global folder known from the environment is told in any spelling, Windows included.
 
 test('isGlobalTodo matches a CLAUDE_CONFIG_DIR folder on Windows in any case and slash', () => {
@@ -178,7 +178,7 @@ test('isGlobalTodo matches a CLAUDE_CONFIG_DIR folder on Windows in any case and
   }
 })
 
-// ---------------------------------------------------------------- (H3)
+// ---------------------------------------------------------------- and 
 // Property 099: a repo whose .git is a symlink is the same repo from a subfolder as from the top (not linked).
 // Property 100: a repo folder name keeps its trailing space; only the line break is cut from the output.
 
@@ -232,14 +232,14 @@ test('gitCommonDir: the common dir, absolute, for a .git folder, a .git file and
   // A submodule, and a linked worktree (the main checkout's common dir).
   expect(gitCommonDir('/super/sub\n/super/.git/modules/sub\n/super/.git/modules/sub\n\n')).toBe('/super/.git/modules/sub')
   expect(gitCommonDir('/wt\n/repo/.git/worktrees/wt\n/repo/.git\n\n')).toBe('/repo/.git')
-  // At the limit: the old two-line output (top, common), as the H2 fakes answer.
+  // At the limit: the old two-line output (top, common), as the older fakes answer.
   expect(gitCommonDir('/repo\n/repo/.git\n')).toBe('/repo/.git')
   // The excluded population: output with no top folder, or no dir, names none.
   expect(gitCommonDir('')).toBeUndefined()
   expect(gitCommonDir('/repo\n')).toBeUndefined()
 })
 
-// ---------------------------------------------------------------- (J1)
+// ---------------------------------------------------------------- 
 
 test('isTodoOf: the .claude_todo of a global parent, in any spelling of that parent', () => {
   // The defect states: a symlinked ~/.claude's real folder, a CLAUDE_CONFIG_DIR with a trailing slash, a Windows real path with backslashes.
@@ -252,7 +252,7 @@ test('isTodoOf: the .claude_todo of a global parent, in any spelling of that par
   expect(isTodoOf('/home/a/dotfiles/claude/.claude_todo', [])).toBe(false)
 })
 
-// The first state is the exact output real git 2.54 printed for the repo `nl<LF>x` (probe roots.ts, layouts.sh): the line break moves every line.
+// The first state is the exact output real git 2.54 printed for the repo `nl<LF>x`: the line break moves every line.
 const NL_STATES: [string, string][] = [
   ['a line break inside the repo folder name', '/w/nl\nx\n.git\n.git\n\n'],
   ['a line break at the end of the repo folder name', '/w/nl\n\n.git\n.git\n\n'],
@@ -303,7 +303,7 @@ test('diskSpelling: a listed folder whose real path differs only by case takes t
 
 /** Property: a project folder that the global `.claude_todo` resolves to at write time is the global folder. */
 test('isSameTodo: the real path of a global .claude_todo, read at write time, names the folder global', () => {
-  // The V148 state: `~/.claude/.claude_todo` made a symlink to `/repo/.claude_todo` after the load.
+  // The state: `~/.claude/.claude_todo` made a symlink to `/repo/.claude_todo` after the load.
   expect(isSameTodo('/repo/.claude_todo', '/repo/.claude_todo')).toBe(true)
   // Behind a valid first case and at the limit of the compare: a trailing slash, NFD, and a Windows path in any case.
   expect(isSameTodo('/repo/.claude_todo', '/repo/.claude_todo/')).toBe(true)
@@ -317,7 +317,7 @@ test('isSameTodo: the real path of a global .claude_todo, read at write time, na
 
 /** Property: a `.claude_todo` folder git lists in another letter case is found, and one the disk spells so is named, never skipped silently. */
 test('todoFoldersIn matches the .claude_todo segment in any case, and isMisspelledTodo names a folder not spelled .claude_todo', () => {
-  // The V151 state: the index keeps `.Claude_todo` after a case-only rename of the folder itself.
+  // The state: the index keeps `.Claude_todo` after a case-only rename of the folder itself.
   expect(todoFoldersIn('.claude_todo/TODO.md\0docs/.Claude_todo/TODO.md', '/repo').map(one => one.rel)).toEqual(['.claude_todo', 'docs/.Claude_todo'])
   expect(diskSpelling({ path: '/repo/docs/.Claude_todo', rel: 'docs/.Claude_todo' }, '/repo/docs/.claude_todo', ['/repo'])).toEqual({ path: '/repo/docs/.claude_todo', rel: 'docs/.claude_todo' })
   // At the limit: every letter in another case, and a collapsed ignored entry.
@@ -331,7 +331,7 @@ test('todoFoldersIn matches the .claude_todo segment in any case, and isMisspell
   expect(todoFoldersIn('a/.claude_todo_old/x.md\0b/claude_todo/x.md', '/repo')).toEqual([])
 })
 
-// ---------------------------------------------------------------- L1
+// ---------------------------------------------------------------- the walk up to the todo folder
 
 /** A fake disk for the nearest-folder walk: `layout` by relative path, file texts by path, and the real path of `.`. */
 function walkFs(layout: Record<string, 'dir' | 'file'>, texts: Record<string, string>, realDot: string | undefined) {

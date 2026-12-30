@@ -143,7 +143,7 @@ test('a load with a kept count and no token point seeds the trace at that count,
   expect(outside.compacts).toEqual([])
   expect(outside.tokens).toEqual([[now, 735_928]])
   // A count with no compaction seeds its whole value; a series whose last token point holds the kept
-  // count, or no count, is kept as it is (a series behind the count is seeded: B2 below; this
+  // count, or no count, is kept as it is (a series behind the count is seeded: below; this
   // case was a point of 7 tokens, kept as it was).
   expect(seedSeries(emptySeries(), { tokens: 5000, since: 0 }, now).tokens).toEqual([[now, 5000]])
   const kept: Series = { agents: [], tokens: [[now - MIN, 735_928]], compacts: [now - 11 * MIN] }
@@ -198,7 +198,7 @@ test('the rate axis holds the highest tokens per minute, and the token axis only
   expect(axes.rate.max).toBeLessThanOrEqual(3_000_000)
 })
 
-test('B2 a kept series behind the kept count is brought to it, and its seeded rise is never usage', () => {
+test('a kept series behind the kept count is brought to it, and its seeded rise is never usage', () => {
   const now = 200 * MIN
   const usage = { tokens: 2_000_000, atCompact: 1_000_000, since: 0 }
   // State 1: the series ends at 900k, 100k under the count.
@@ -363,7 +363,7 @@ test('agent points are coalesced per QUANT_MS step: the step keeps its last valu
   expect(addAgentPoint([[t, 0]], t + 1000, 2)).toEqual([[t, 0], [t + 1000, 2]])
 })
 
-test('M1 tokenRate window: a rise at exactly t counts in the steps after t, not at t; a rise at exactly t - 60 s counts at t', () => {
+test('tokenRate window: a rise at exactly t counts in the steps after t, not at t; a rise at exactly t - 60 s counts at t', () => {
   const t = 50 * QUANT_MS
   const points: Point[] = [[t - 5 * MIN, 0], [t, 1000]]
   const at = (list: Point[], when: number) => list.find(point => point[0] === when)?.[1]
@@ -426,7 +426,7 @@ test('a clock that once read far ahead does not freeze the trace: the tail is re
 const T5 = 1_792_000_000_000
 
 test('one forward clock blip keeps the history: a trim never goes past the last point plus one QUANT_MS', () => {
-  // State 1, the probe (blip.ts): 40 requests 30 s apart, one clock read 1 h ahead, then the next real request.
+  // State 1: 40 requests 30 s apart, one clock read 1 h ahead, then the next real request.
   let pts: Point[] = []
   let v = 0
   for (let i = 0; i < 40; i += 1) {
@@ -466,7 +466,7 @@ test('one forward clock blip keeps the history: a trim never goes past the last 
 
 test('retimeSeries re-times the compactions and seeds with the token points, so a seed stays no usage and a mark follows its fall', () => {
   const M = MIN
-  // State 1, the probe S1: a seeded series, then a request from a clock set back 45 s (more than one step).
+  // State 1: a seeded series, then a request from a clock set back 45 s (more than one step).
   let s: Series = { agents: [], tokens: [[T5 - 10 * M, 100], [T5 - 5 * M, 200]], compacts: [] }
   s = seedSeries(s, { tokens: 900_200, atCompact: 0, since: 0 }, T5)
   s = addTokens(s, T5 - 45_000, 900_700, 500)

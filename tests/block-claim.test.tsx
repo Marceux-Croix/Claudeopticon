@@ -58,10 +58,10 @@ const own = (claims: Map<string, number>, dir: string): ClaimEntry[] => [...clai
 /** Property: a block is never claimed while the repo's other claim folder holds a claim on it. */
 test('a claim passes over a block the other claim folder holds, before and after its own claim', async () => {
   const now = 10 * CLAIM_MS
-  // The PD state: the fallback folder holds block 0, live; a session of the git folder claims block 1.
+  // The state: the fallback folder holds block 0, live; a session of the git folder claims block 1.
   const claims = new Map([[`${WORK}/0`, now]])
   expect(await claimAcross(fakePort(claims, { now }), GIT, WORK, [], 0, now)).toEqual({ block: 1, path: `${GIT}/1` })
-  // PD2, the other way round: the git folder holds block 0; a session claiming in the fallback folder takes block 1.
+  // The other way round: the git folder holds block 0; a session claiming in the fallback folder takes block 1.
   const back = new Map([[`${GIT}/0`, now]])
   expect(await claimAcross(fakePort(back, { now }), WORK, GIT, [], 0, now)).toEqual({ block: 1, path: `${WORK}/1` })
   // Behind a valid first case: block 0 is free in both; block 1 shows in the other folder only after this claim's list.
@@ -141,7 +141,7 @@ test('the other folder: missing is empty, there but unlisted stops the claim, an
 test('claimAcross claims no block at or past END_BLOCK, and makes no entry there', async () => {
   const now = 10 * CLAIM_MS
   expect(END_BLOCK).toBe(blockOf(VALUE_END))
-  // The N1 state: the first free block is past the end (an ID at the end of the line). No call at all.
+  // The state: the first free block is past the end (an ID at the end of the line). No call at all.
   const past = fakePort(new Map(), { now })
   expect(await claimAcross(past, GIT, WORK, [], END_BLOCK, now)).toBe('the number line of ticket IDs is used up')
   expect(past.calls).toEqual([])

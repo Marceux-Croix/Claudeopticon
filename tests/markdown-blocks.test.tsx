@@ -43,14 +43,14 @@ test('indented code right after a heading, an HTML block, a closed fence, or on 
 
 /**
  * Property: a lazy line (a wrapped line at a lower indent under a ticket) goes on the ticket's paragraph and
- * ends no list item, so a child ticket after it and a blank line, 4 spaces in, stays a ticket. The
- * hidden.ts states U2 and U2b, with its control.
+ * ends no list item, so a child ticket after it and a blank line, 4 spaces in, stays a ticket. With
+ * a control.
  */
 test('a lazy continuation line keeps the item open: a child ticket after a blank line stays a ticket', () => {
-  // The control (no lazy line) and U2: both are tickets.
+  // The control (no lazy line) and a wrapped line: both are tickets.
   expect(itemLines(['- [ ] #T0001 parent', '  wrapped line', '', '    - [ ] #T0002 child'])).toEqual([true, false, false, true])
   expect(itemLines(['- [ ] #T0001 parent with a long', 'wrapped line', '', '    - [ ] #T0002 child'])).toEqual([true, false, false, true])
-  // U2b: a label line under the item, then two children; behind a valid first item.
+  // A label line under the item, then two children; behind a valid first item.
   expect(itemLines(['- [ ] #T0009 first', '- [ ] #T0001 parent', 'Notes:', '', '    - [ ] #T0002 child', '    - [ ] #T0003 child2'])).toEqual([true, true, false, false, true, true])
   // At the limit: a lazy line under a nested item, then a grandchild 2 past the nested item's content column, as the last line.
   expect(itemLines(['- [ ] a', '  - [ ] b', 'wrapped', '', '      - [ ] c'])).toEqual([true, true, false, false, true])
@@ -65,10 +65,10 @@ test('a lazy continuation line keeps the item open: a child ticket after a blank
 
 /**
  * Property: an HTML comment opened in a list item ends when the item ends (CommonMark), as a fence does, so
- * an unclosed `<!--` in an item never hides the tickets after the item. The hidden.ts states U1 and U1b.
+ * an unclosed `<!--` in an item never hides the tickets after the item.
  */
 test('an unclosed comment in a list item ends with the item; the tickets after it stay tickets', () => {
-  // U1, and U1b (tab-indented, a blank line in the comment).
+  // A space-indented comment, and a tab-indented one with a blank line in it.
   expect(itemLines(['- [ ] #T0001 parent', '  <!-- note', '- [ ] #T0002 next', '- [ ] #T0003 last'])).toEqual([true, false, true, true])
   expect(exampleMask(['- [ ] #T0001 parent', '\t<!-- draft', '', '- [ ] #T0002 next'])).toEqual([false, true, true, false])
   // Behind a valid first case: a closed comment in the first item, the unclosed one in a nested item.
@@ -116,16 +116,16 @@ test('the item lines match CommonMark on 400 random documents, but for the delib
   expect(COMMONMARK_ITEMS.flatMap(doc => doc.items).filter(Boolean).length).toBeGreaterThan(200)
 })
 
-// ---------------------------------------------------------------- HTML blocks and block quotes (batch M)
+// ---------------------------------------------------------------- HTML blocks and block quotes
 
 /**
  * Property: a checkbox line inside an HTML block (any of the 7 CommonMark types) or a block quote (a
  * lazy line under its paragraph included) is an example, never an item, so it never takes a real ticket's ID.
- * The V203 states, then the three false states.
+ * The example states, then the three false states.
  */
-test('V203 an example in an HTML block or a block quote is no item; the real ticket below stays one', () => {
+test('an example in an HTML block or a block quote is no item; the real ticket below stays one', () => {
   const real = ['', '## Work', '- [ ] #T0001 Fix the parser', '- [ ] #T0002 other']
-  // V203: a <div> block, a block quote then a lazy example line, a <details> block with the example at column 0.
+  // A <div> block, a block quote then a lazy example line, a <details> block with the example at column 0.
   expect(itemLines(['<div>', '</div>', '    - [ ] #T0001 Fix the parser', ...real])).toEqual([false, false, false, false, false, true, true])
   expect(itemLines(['> The format of a ticket:', '    - [ ] #T0001 Fix the parser', ...real])).toEqual([false, false, false, false, true, true])
   expect(itemLines(['<details>', '- [ ] #T0001 Fix the parser', '</details>', ...real])).toEqual([false, false, false, false, false, true, true])

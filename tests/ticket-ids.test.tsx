@@ -40,9 +40,9 @@ test('the next free ticket IDs follow the highest value, old or new, and skip fo
 /** Property: only `T` and up to SUFFIX_MAX characters counts on the number line, and a pick never repeats an ID. */
 test('a long #T word is a plain word on the number line, and nextTicketIds never repeats', () => {
   expect(SUFFIX_MAX).toBe(6)
-  // The P3 state: a date-like tag in a fenced example no longer moves the next IDs.
+  // The state: a date-like tag in a fenced example no longer moves the next IDs.
   expect(nextTicketIds(['t0001', 't20241005'], 1)).toEqual(['T0002'])
-  // Behind a valid first case: a long word after a real ID; the probe's pair that gave one ID twice.
+  // Behind a valid first case: a long word after a real ID; a pair that gave one ID twice.
   expect(nextTicketIds(['t0005', 'T2024100512'], 1)).toEqual(['T0006'])
   const pair = nextTicketIds(['T9ZZZZZZZZZ', 'T10000000000'], 1)
   expect(pair.some(id => ['T9ZZZZZZZZZ', 'T10000000000'].includes(id))).toBe(false)

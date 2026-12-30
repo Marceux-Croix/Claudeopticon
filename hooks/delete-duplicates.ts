@@ -1,4 +1,4 @@
-/** Delete duplicate tickets: renames or removes tickets that share an ID. */
+/** Delete duplicate tickets: removes tickets that are identical apart from their ID, and points references at the kept one. */
 
 import type { EngineInterface } from 'claude-code'
 import { removeDuplicateTickets, renameRefs } from './duplicate-tickets'

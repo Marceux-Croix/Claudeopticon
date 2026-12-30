@@ -555,7 +555,7 @@ test('at 300 px the sample reads "623.59M total session tokens": the agent count
 
 // ---------------------------------------------------------------- more cases
 
-test('M4 a compaction 10 s ago keeps its marker: the plot snaps now down, and the marker stays up to one step past it', () => {
+test('a compaction 10 s ago keeps its marker: the plot snaps now down, and the marker stays up to one step past it', () => {
   // now is 25 s into a QUANT_MS step, so the snapped now is 25 s behind it and the compaction (at now - 10 s) is 15 s past the snapped now.
   const now = NOW + 25_000
   const series: Series = { agents: [], tokens: [[now - 20 * MIN, 200_000], [now - 10_000, 0]], compacts: [now - 10_000] }
@@ -649,7 +649,7 @@ test('a stored series of 2000 points draws one point per 30 s step, so the end l
   // 29 minutes of 30 s steps, the point before the window and the hold to now: at most 63; the old code drew about 1930.
   expect(tokenLine.length).toBeLessThanOrEqual(63)
   expect(agentSteps).toBeLessThanOrEqual(63)
-  console.log(`heroSvg of a 2000-point series at 960 px: ${ms.toFixed(1)} ms (358 ms before the fix, probe S7)`)
+  console.log(`heroSvg of a 2000-point series at 960 px: ${ms.toFixed(1)} ms (358 ms before the fix)`)
 })
 
 test('two compactions at one time draw one dashed line and one label, and addCompact never adds a time twice', () => {

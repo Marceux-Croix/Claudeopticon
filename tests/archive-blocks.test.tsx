@@ -73,7 +73,7 @@ test('addToArchive skips a block only when it stands whole in the archive and th
 
 /** Property: a done line inside an HTML comment is an example: it never starts or joins a block, so the archive never cuts it out of the comment. */
 test('closedBlocks never takes a line of an HTML comment', () => {
-  // The R3-D state: the comment example sits behind a valid first case, a real done ticket after it.
+  // The state: the comment example sits behind a valid first case, a real done ticket after it.
   const text = ['# Plan', '<!-- Example of the format:', '- [x] #T0001 Example done item', '-->', '- [x] #T2 Real done', '- [ ] #T3 Open'].join('\n')
   expect(closedBlocks(text).map(block => block.lines)).toEqual([['- [x] #T2 Real done']])
   // At the limit: a comment that opens on the last lines and never closes.

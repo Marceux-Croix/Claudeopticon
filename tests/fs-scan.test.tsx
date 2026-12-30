@@ -51,35 +51,35 @@ test('the write scan finds every write outside writeIfUnchanged', () => {
   expect(unroutedWrites({ 'category-book.ts': 'async function backUpBookNow($) {\n  await $.fs.write(name, raw)\n}\nasync function x($) {\n  // $.fs.write(p, t)\n  await $.fs.read(p)\n}' })).toEqual([])
 })
 
-// ---------------------------------------------------------------- remainder (8 bypass forms of verify J3/J4)
+// ---------------------------------------------------------------- remainder (8 bypass forms)
 
 /**
  * Property: a call that reaches the engine fs by Reflect, by a computed or escaped name, or
  * behind a column-0 comment that names the layer function, is found by both scans.
  */
-test('VJ-121 Reflect, computed keys, escaped names and column-0 comments are found by both scans', () => {
+test('Reflect, computed keys, escaped names and column-0 comments are found by both scans', () => {
   const both = (body: string) => [unroutedReads({ 'todo-io.ts': body }), unroutedWrites({ 'todo-io.ts': body })]
   const fn = (inner: string) => `export async function evil($: EngineInterface, p: string) {\n${inner}\n}`
-  // F1, behind a valid first case: the layer's own read, then Reflect on the handle in another function.
+  // Behind a valid first case: the layer's own read, then Reflect on the handle in another function.
   const f1 = `async function readTodo($, p) {\n  return $.fs.read(p)\n}\n${fn("  const t = await Reflect.get($, 'fs').read(p)\n  await Reflect.get($, 'fs').write(p, t + 'x')")}`
   for (const found of both(f1)) {
     expect(found).toEqual(['todo-io.ts:5: the engine handle read through Reflect or Object (in evil)', 'todo-io.ts:6: the engine handle read through Reflect or Object (in evil)'])
   }
-  // F2 and F6: a computed key, cast or not, on the handle.
+  // A computed key, cast or not, on the handle.
   for (const inner of ["  const t = await ($ as any)['f' + 's'].read(p)\n  await ($ as any)['f' + 's'].write(p, t)", "  const k = 'fs' as const\n  const t = await $[k].read(p)\n  await $?.[k].write(p, t)"]) {
     for (const found of both(fn(inner))) {
       expect(found.length).toBeGreaterThan(0)
       expect(found.every(one => one.includes('the engine handle looked up by a computed key (in evil)'))).toBe(true)
     }
   }
-  // F3: an escaped identifier is the plain one.
+  // An escaped identifier is the plain one.
   const [r3, w3] = both(fn('  const t = await $.f\\u0073.read(p)\n  await $.f\\u{73}.wr\\u0069te(p, t)'))
   expect(r3).toEqual(['todo-io.ts:2: a read outside readTodo (in evil)'])
   expect(w3).toEqual(['todo-io.ts:3: a write outside writeIfUnchanged (in evil)'])
-  // F4, at the limit: a comment at column 0 that names the layer function, then the call on the last line of the file.
+  // At the limit: a comment at column 0 that names the layer function, then the call on the last line of the file.
   expect(unroutedWrites({ 'todo-io.ts': "export async function evil($, p) {\n/*\nfunction writeIfUnchanged\n*/\n  await $.fs.write(p, 'x')" })).toEqual(['todo-io.ts:5: a write outside writeIfUnchanged (in evil)'])
   expect(unroutedReads({ 'todo-io.ts': "export async function evil($, p) {\n// function readTodo\n  return $.fs.read(p).catch(() => '')\n}" })).toEqual(['todo-io.ts:3: a failed read caught into an empty value outside readTodo (in evil)'])
-  // F5 and F5b: a file in a subfolder and a JavaScript file are scanned as any other (the gates list them: scripts/hook-sources.ts).
+  // A file in a subfolder and a JavaScript file are scanned as any other (the gates list them: scripts/hook-sources.ts).
   const sub = { 'sub/evil.ts': fn("  await $.fs.write(p, 'x')"), 'evil.js': fn('  return $.fs.read(p)') }
   expect(unroutedWrites(sub)).toEqual(['sub/evil.ts:2: a write outside writeIfUnchanged (in evil)'])
   expect(unroutedReads(sub)).toEqual(['evil.js:2: a read outside readTodo (in evil)'])
@@ -101,13 +101,13 @@ const EVIL_BODY = "  const t = await $.fs.read(p)\n  await $.fs.write(p, t + 'x'
  * function's body, found by bracket matching; a declaration the old name rule did not know, placed
  * after the layer, is a scope of its own, and a nested destructure of the engine fs is found.
  */
-test('run3 G16, G18, G19 after writeIfUnchanged and run2 G13 nested destructure are found by both scans', () => {
+test('a let arrow, a generator and a default export after writeIfUnchanged, and a nested destructure, are found by both scans', () => {
   // The layer alone passes (the control): the scope ends at its own closing brace.
   expect(unroutedWrites({ 'todo-io.ts': LAYER_FN })).toEqual([])
   for (const [label, head] of [
-    ['G16 let arrow', 'let sneakyG16 = async ($: EngineInterface, p: string) => {'],
-    ['G18 generator', 'async function* sneakyG18($: EngineInterface, p: string) {'],
-    ['G19 default export', 'export default async function sneakyG19($: EngineInterface, p: string) {'],
+    ['let arrow', 'let sneakyArrow = async ($: EngineInterface, p: string) => {'],
+    ['generator', 'async function* sneakyGenerator($: EngineInterface, p: string) {'],
+    ['default export', 'export default async function sneakyDefault($: EngineInterface, p: string) {'],
   ] as const) {
     const source = `${LAYER_FN}${head}\n${EVIL_BODY}\n`
     const writes = unroutedWrites({ 'todo-io.ts': source })
@@ -119,15 +119,15 @@ test('run3 G16, G18, G19 after writeIfUnchanged and run2 G13 nested destructure 
   expect(unroutedWrites({ 'todo-io.ts': LAYER_FN.replace(/\}\n$/, "} ; const late = async ($: EngineInterface) => {\n  await $.fs.write(p, 'x')\n}\n") })).toEqual(['todo-io.ts:8: a write outside writeIfUnchanged (in writeIfUnchanged)'])
   // A layer whose brackets do not balance gives no exemption: the gate fails closed.
   expect(unroutedWrites({ 'todo-io.ts': LAYER_FN.replace(/\}\n$/, '') })).toEqual(['todo-io.ts:3: a write outside writeIfUnchanged (in writeIfUnchanged)'])
-  // G13: the nested destructure, in a function and inside the layer too.
-  const nested = 'export async function evilG13($: EngineInterface, p: string) {\n  const { fs: { read, write } } = $\n  const t = await read(p)\n  await write(p, t)\n}'
-  expect(unroutedWrites({ 'todo-io.ts': nested })).toEqual(['todo-io.ts:2: the engine fs destructured from the handle (in evilG13)'])
-  expect(unroutedReads({ 'todo-io.ts': nested })).toEqual(['todo-io.ts:2: the engine fs destructured from the handle (in evilG13)'])
+  // The nested destructure, in a function and inside the layer too.
+  const nested = 'export async function evilNested($: EngineInterface, p: string) {\n  const { fs: { read, write } } = $\n  const t = await read(p)\n  await write(p, t)\n}'
+  expect(unroutedWrites({ 'todo-io.ts': nested })).toEqual(['todo-io.ts:2: the engine fs destructured from the handle (in evilNested)'])
+  expect(unroutedReads({ 'todo-io.ts': nested })).toEqual(['todo-io.ts:2: the engine fs destructured from the handle (in evilNested)'])
   expect(unroutedWrites({ 'todo-io.ts': LAYER_FN.replace('  if (expected', '  const { fs: { write: w } } = $\n  if (expected') })).toEqual(['todo-io.ts:2: the engine fs destructured from the handle (in writeIfUnchanged)'])
 })
 
 /** Property: a source of any `[cm]?[jt]sx?` kind, inside or outside hooks/, is scanned by name, with no exemption. */
-test('run2 G7, G8, G9 and run3 G21: .mts, .jsx, .cjs and a module outside hooks/ are found', () => {
+test('.mts, .jsx, .cjs and a module outside hooks/ are found', () => {
   const body = "export async function evil(e: any, p: string) {\n  const t = await e.fs.read(p)\n  await e.fs.write(p, t + 'x')\n}"
   for (const name of ['evil.mts', 'evil.jsx', 'evil.cjs', '../lib/evil.ts']) {
     expect(unroutedWrites({ [name]: body })).toEqual([`${name}:3: a write outside writeIfUnchanged (in evil)`])
@@ -147,22 +147,21 @@ test('a JSX closing tag or self-closing tag keeps the brackets of the line', () 
   expect(code.split('\n')[2]).toBe('const r = /  /')
 })
 
-// ---------------------------------------------------------------- batch M: (JSX text is text)
+// ---------------------------------------------------------------- (JSX text is text)
 
 /**
- * Property (batch M): in a .tsx file, the text of a JSX element is text, as a string's is: a backtick, a
- * quote, `//` or `/*` in it opens no template, string or comment, so a raw call after it is found by both scans. The
- * final-v1 H2, H3 and H4 injections, and H1 and H5.
+ * Property: in a .tsx file, the text of a JSX element is text, as a string's is: a backtick, a
+ * quote, `//` or `/*` in it opens no template, string or comment, so a raw call after it is found by both scans.
  */
-test('run4 H2, H3, H4 a backtick, // or /* in JSX text hides no raw write or read from either scan', () => {
+test('a backtick, // or /* in JSX text hides no raw write or read from either scan', () => {
   const evil = (body: string) => `export function evil($: EngineInterface, p: string) {\n${body}\n}`
   const both = (body: string) => [unroutedWrites({ 'pane-render.tsx': evil(body) }), unroutedReads({ 'pane-render.tsx': evil(body) })]
   const found = (line: number) => [[`pane-render.tsx:${line}: a write outside writeIfUnchanged (in evil)`], [`pane-render.tsx:${line + 1}: a read outside readTodo (in evil)`]]
-  // H2, H4, H1 and H5: the text opens a template, a comment or a string that a second element would close.
+  // The text opens a template, a comment or a string that a second element would close.
   for (const [a, b] of [['press ` here', 'then ` there'], ['/*', '*/'], ["it's", "it's"], ['say "hi', 'bye"']]) {
     expect([a, both(`  const a = <p>${a}</p>\n  void $.fs.write(p, 'x')\n  void $.fs.read(p)\n  const b = <p>${b}</p>\n  return [a, b]`)]).toEqual([a, found(3)])
   }
-  // H3: `//` in the text, then the calls on the same line.
+  // `//` in the text, then the calls on the same line.
   expect(both("  const a = <a>http://x</a>; void $.fs.write(p, 'x')\n  void $.fs.read(p)\n  return a")).toEqual(found(2))
   // Behind a valid first case: a nested element with a `{}` hole and an attribute string, then the text that hid the calls.
   expect(both("  const a = <Box title=\"a`b\">{n > 0 && <Text>{`${n}`}</Text>}<Text>` and //</Text></Box>\n  void $.fs.write(p, 'x')\n  void $.fs.read(p)\n  return a")).toEqual(found(3))

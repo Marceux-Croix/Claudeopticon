@@ -52,7 +52,7 @@ test('a ticket with a subtask after a blank line is never a duplicate', () => {
 // ---------------------------------------------------------------- , HTML comments
 
 test('an example in an HTML comment is never the kept copy, and the live ticket is not removed', () => {
-  // Valid first case: a commented example above the live ticket (the 5b probe).
+  // Valid first case: a commented example above the live ticket.
   const above = removeDuplicateTickets(['<!--', '- [ ] #T0001 Fix the parser', '-->', '- [ ] #T0002 Fix the parser'].join('\n'))
   expect(above.removed).toEqual([])
   expect(above.map).toEqual({})

@@ -98,9 +98,7 @@ text{font-family:"Instrument Sans","Helvetica Neue",Arial,sans-serif;font-varian
 
 <rect x="52" y="83" width="186.28571428571428" height="4" rx="2" fill="url(#progress)"/>
 <text x="52" y="104" fill="rgba(255,255,255,.62)" font-size="12">general-purpose · sonnet · 9m 00s · 31 tool calls · 2.42M tokens</text>
-<text x="52" y="124" fill="rgba(255,255,255,.62)" font-size="12" class="mono">Edit src/config/migrate.ts</text><rect x="609" y="21" width="30" height="22" rx="6" fill="rgba(255,255,255,.1)"/>
-<circle cx="624" cy="32" r="7.5" fill="rgba(255,255,255,.88)"/>
-<rect x="619.5" y="30.75" width="9" height="2.5" fill="#07080F"/></svg>
+<text x="52" y="124" fill="rgba(255,255,255,.62)" font-size="12" class="mono">Edit src/config/migrate.ts</text></svg>
 <svg x="0" y="410" xmlns="http://www.w3.org/2000/svg" width="720" height="133" viewBox="0 0 720 133" role="img" aria-label="A2, Draft the plugin API docs: Running">
 <defs><linearGradient id="progress" x1="0" x2="1"><stop offset="0.7" stop-color="#8B5CF6"/><stop offset="1" stop-color="#C084FC"/></linearGradient></defs>
 <style>
@@ -133,7 +131,5 @@ text{font-family:"Instrument Sans","Helvetica Neue",Arial,sans-serif;font-varian
 
 <rect x="52" y="83" width="163" height="4" rx="2" fill="url(#progress)"/>
 <text x="52" y="104" fill="rgba(255,255,255,.62)" font-size="12">general-purpose · sonnet · 6m 00s · 14 tool calls · 1.06M tokens</text>
-<text x="52" y="124" fill="rgba(255,255,255,.62)" font-size="12" class="mono">Read docs/plugins.md</text><rect x="609" y="21" width="30" height="22" rx="6" fill="rgba(255,255,255,.1)"/>
-<circle cx="624" cy="32" r="7.5" fill="rgba(255,255,255,.88)"/>
-<rect x="619.5" y="30.75" width="9" height="2.5" fill="#07080F"/></svg>
+<text x="52" y="124" fill="rgba(255,255,255,.62)" font-size="12" class="mono">Read docs/plugins.md</text></svg>
 </svg>

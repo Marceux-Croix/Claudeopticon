@@ -172,7 +172,7 @@ test('three identical lines have three keys, and setBox on the third writes the 
 
 /** Property: an HTML comment's indent is measured from the content column of the list item that holds it, as CommonMark does. */
 test('a comment nested in a list item hides its lines; indent counts from the item content', () => {
-  // The P106 state: `    <!--` under `- [ ] #T1 parent` is a comment, so the subtask in it is no ticket.
+  // The state: `    <!--` under `- [ ] #T1 parent` is a comment, so the subtask in it is no ticket.
   const nested = ['- [ ] #T1 parent', '    <!--', '    - [ ] hidden subtask', '    -->', '- [ ] #T2 after']
   expect(exampleMask(nested)).toEqual([false, true, true, true, false])
   expect(parseTodo(nested.join('\n')).map(item => item.text)).toEqual(['#T1 parent', '#T2 after'])
@@ -198,10 +198,10 @@ test('a comment nested in a list item hides its lines; indent counts from the it
 
 /** Property: a code fence inside a list item (indent measured from the item's content column) hides its lines. */
 test('a fence inside a list item hides its example lines; indent counts from the item content', () => {
-  // The PA state: a 4-space fence under `- [ ] #T0001 Document the grammar`.
+  // The state: a 4-space fence under `- [ ] #T0001 Document the grammar`.
   const text = '- [ ] #T0001 Document the grammar\n    ```md\n    - [ ] example line\n    ```\n- [ ] #T0002 next'
   expect(parseTodo(text).map(item => item.text)).toEqual(['#T0001 Document the grammar', '#T0002 next'])
-  // Behind a valid first case: a fence that opens under a later item, and a tilde fence under an ordered item (P1b).
+  // Behind a valid first case: a fence that opens under a later item, and a tilde fence under an ordered item.
   expect(exampleMask(['- [ ] a', '- [ ] b', '    ~~~', '    - [ ] x', '    ~~~', '- [ ] c'])).toEqual([false, false, true, true, true, false])
   expect(exampleMask(['1. [ ] #T0001 x', '     ~~~md', '     - [ ] example', '     ~~~'])).toEqual([false, true, true, true])
   // At the limit: 3 spaces past a nested item's content column (4) is a fence; 4 past it is indented code, no fence.
@@ -217,7 +217,7 @@ test('a fence inside a list item hides its example lines; indent counts from the
 
 /** Property: a tab counts to the next multiple of 4 columns in the indent and column math. */
 test('a tab-indented comment or fence under a list item hides its lines', () => {
-  // The PB state.
+  // The state.
   expect(parseTodo('- [ ] #T0001 parent\n\t<!--\n\t- [ ] commented out\n\t-->\n- [ ] #T0002 after').map(item => item.text)).toEqual(['#T0001 parent', '#T0002 after'])
   // Behind a valid first case: a tab-indented fence under the second item.
   expect(exampleMask(['- [ ] a', '- [ ] b', '\t```', '\t- [ ] x', '\t```'])).toEqual([false, false, true, true, true])
@@ -256,8 +256,8 @@ test('exampleMask treats an indented code block as an example, at the top level 
   expect(parseTodo('- [ ] #T0001 a\n\n      - [ ] ex\n').map(item => item.id)).toEqual(['T0001'])
   // Behind a valid first case: the block goes on through blank lines and ends at a line indented less.
   expect(exampleMask(['- [ ] #T0001 a', '', '      - [ ] x', '', '      - [ ] y', '- [ ] #T0002 b'])).toEqual([false, false, true, false, true, false])
-  // At the limit: a tab (4 columns), 3 spaces at the top level (no code), and the first line of a file. (batch
-  // L2) changed the first flag from false: CommonMark starts indented code on the first line, with no blank line before it.
+  // At the limit: a tab (4 columns), 3 spaces at the top level (no code), and the first line of a file. 
+  // changed the first flag from false: CommonMark starts indented code on the first line, with no blank line before it.
   expect(exampleMask(['    - [ ] first', '- [ ] #T0003 x'])).toEqual([true, false])
   expect(exampleMask(['note', '', '\t- [ ] code'])).toEqual([false, false, true])
   expect(parseTodo('note\n\n   - [ ] #T0004 item').map(item => item.id)).toEqual(['T0004'])

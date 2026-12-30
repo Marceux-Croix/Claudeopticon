@@ -1,5 +1,5 @@
 // Engine cases through the fake engine, split from register.test.tsx so no test file passes the runner limit.
-// One responsibility, the end-to-end cases of the block named by the comment below.
+// One responsibility: the end-to-end cases named by the comment below.
 
 import { expect, mock, test } from 'claude-code/testing'
 
@@ -174,7 +174,7 @@ const BOOK_STATES: [string, { links?: Record<string, string>; dangling?: string[
   ['the book is a symlink to another file', { links: { [BOOK]: '/home/a/.zshrc' } }],
   ['the book is a symlink to a file inside the repo', { links: { [BOOK]: '/repo/other.json' } }],
   ['the book is a dangling symlink', { dangling: [BOOK] }],
-  // The case of a symlinked book folder is in this block: this fake read no items through it, so it passed with no check.
+  // The case of a symlinked book folder is in this file: this fake read no items through it, so it passed with no check.
 ]
 for (const [name, state] of BOOK_STATES) {
   test(`${name}: the sorter calls no model and writes nothing`, async ($, on) => {
@@ -443,7 +443,7 @@ test('on macOS the reason is the commands that ran, not a fixed sentence', async
   expect(toasts).toContain('/usr/bin/trash: exited 1; osascript: not found')
 })
 
-// H3: changed on purpose. It asserted that a lone /usr/bin/trash means macOS, but trash-cli
+// changed on purpose. It asserted that a lone /usr/bin/trash means macOS, but trash-cli
 // installs that file on Linux. Now the Linux commands run and the file is no sign.
 test('with no uname answer and only /usr/bin/trash present, the Linux commands run and the macOS ones do not', async ($, on) => {
   const { calls } = await trashToast($, on, { uname: '', trashFile: true })

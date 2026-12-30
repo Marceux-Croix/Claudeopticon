@@ -46,7 +46,7 @@ async function deleteEmptyLocked($: EngineInterface): Promise<void> {
       return done !== TIMED_OUT && done?.exitCode === 0
     }
     // The target read also stops a press whose files will not read. The target check
-    // below (M40) is defense in depth: the target is the central todo.md, which the scan
+    // below is defense in depth: the target is the central todo.md, which the scan
     // never lists as empty, or the one file with items, which the read below finds not empty, so no
     // state reaches it today. It stays so a change to the scan's rule cannot trash the target.
     // Strict: a folder that will not list stops the press (the catch below says so), and is never read as a folder with no files.

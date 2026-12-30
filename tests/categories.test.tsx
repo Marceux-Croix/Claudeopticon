@@ -100,7 +100,7 @@ test('isSubstantialChange matches groups one to one: a split group is a change i
   expect(isSubstantialChange(next({ A: a, B: b }), next({ X: a.slice(1), Y: [a[0]!, ...b] }), [...a, ...b])).toBe(false)
 })
 
-// ---------------------------------------------------------------- (G1)
+// ---------------------------------------------------------------- 
 // Property: only a file of the book's shape is read as the book; any other JSON is damaged, so a copy
 // is kept before it is written over, and an older copy is never the one written over.
 
@@ -232,7 +232,7 @@ test('applySortReply cleans a category name the model sends, and the assignments
   expect(applySortReply(current, ['#t1'], JSON.stringify({ categories: ['\u0007'], assign: { '1': '\u0007' } }))).toEqual({ categories: [], items: {} })
 })
 
-// ---------------------------------------------------------------- (J4)
+// ---------------------------------------------------------------- 
 
 /** Property: a book write keeps only the items of tickets still in a file that read, and drops nothing when a place did not read. */
 test('pruneBookItems drops the keys of gone tickets, in three states', () => {
@@ -250,7 +250,7 @@ test('pruneBookItems drops the keys of gone tickets, in three states', () => {
 // ---------------------------------------------------------------- remainder (folders left out of discovery)
 
 /** Property: a book key is dropped only when its folder read this scan and does not hold it. */
-test('VJ-127 bookKeptBy keeps the keys of folders left out, and drops stale keys of folders that read', () => {
+test('bookKeptBy keeps the keys of folders left out, and drops stale keys of folders that read', () => {
   const held = new Set(['#t1', 'mods/x/.claude_todo::#t2'])
   const keep = bookKeptBy(held, { others: ['mods/x/.claude_todo'], hasPrimary: true })
   // Behind a valid first key: a held key stays, a stale key of a folder that read goes.
@@ -282,7 +282,7 @@ test('categoryGroups orders each group linked, in progress, queued, open, done',
 test('categoryGroups draws every ticket named after a prototype member, sorted or not, and filterNames offers Uncategorized', () => {
   for (const book of [emptyBook(), { categories: ['Parser'], items: { 'fix the parser': 'Parser' } }]) {
     const out = categoryGroups(protoFiles(), book)[0]!
-    // The old code drew 3 of 5 in the probe: "constructor" read Object as its category, which no group holds.
+    // The old code drew 3 of 5: "constructor" read Object as its category, which no group holds.
     expect(out.items.length).toBe(PROTO_TEXTS.length)
     expect(out.items.map(item => item.text).sort()).toEqual(protoFiles()[0]!.items.map(item => item.text).sort())
     expect(withoutHidden(protoFiles(), book, new Set(['Parser']))[0]!.items.length).toBe(book.categories.length === 0 ? PROTO_TEXTS.length : PROTO_TEXTS.length - 1)

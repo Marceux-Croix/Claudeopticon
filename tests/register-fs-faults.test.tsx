@@ -1,5 +1,5 @@
 // Engine cases through the fake engine, split from register.test.tsx so no test file passes the runner limit.
-// One responsibility, the end-to-end cases of the block named by the comment below.
+// One responsibility: the end-to-end cases named by the comment below.
 
 import { expect, mock, test } from 'claude-code/testing'
 

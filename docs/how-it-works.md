@@ -1,12 +1,38 @@
 # How Claudeopticon works
 
-Claudeopticon is one hooks module, `hooks/register.tsx`, plus the modules it imports in `hooks/` (see Module layout). It has no server and no database. Each Claude Code session runs its own copy, so a pane shows only its own project and agents.
+This page is for contributors. It describes the design of the mod and the rules the code keeps. For use of the mod, start with the [README](../README.md).
+
+Claudeopticon is one hooks module, `hooks/register.tsx`, plus the modules it imports in `hooks/`. It has no server and no database. Each Claude Code session runs its own copy, so a pane shows only its own project and agents.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Agent | A helper that Claude starts to do part of the work |
+| Box | The mark in a checkbox line: open, queued, in progress or done |
+| Claim | A record that a session, or an agent, holds or plans a ticket |
+| Engine | The Claude Code runtime that loads the mod and runs its code |
+| Hook | A function that the engine calls on an event, such as a tool call |
+| Main conversation, orchestrator | The Claude the user talks to |
+| Main checkout | The first working tree of a git repo; a worktree is an extra one |
+| Pane | The mod's side panel |
+| Peer | Another live session on the same repo |
+| Presence record | What a session saves so that peers see its claims |
+| Store | The engine's saved key and value data for a plugin: one JSON file that all sessions share |
+| Ticket, item | One checkbox line in a todo file |
+| Toast | A short pop-up message |
+
+`$` is the engine handle that hooks receive. All engine calls go through it.
 
 ## Module layout
 
 Each file in `hooks/` has one responsibility. `hooks.json` loads only `register.tsx`.
 
-`register.tsx` only wires: it registers the hooks and calls into the modules. Each hook with more than a few lines has its module, and the engine calls live in the modules that use them, each function taking `$` as its first argument. `claude plugin validate` follows `$` into the functions of the mod's own files, but it reads a hook filter, such as a tool name or the pane ID, only from a constant in `register.tsx`, and it refuses a `$` put in an object. So those constants stay in `register.tsx` and are passed down. The session state that more than one module reads or writes is the one object `S` in `state.ts`, with the shared collections beside it; a value that one module alone uses stays in that module. A constant lives in the module of the code that uses it.
+`register.tsx` only wires: it registers the hooks and calls into the modules. Each hook with more than a few lines has its own module. Engine calls live in the module that uses them, and each such function takes `$` as its first argument.
+
+`claude plugin validate` follows `$` into the mod's own files. It reads a hook filter, such as a tool name or the pane ID, only from a constant in `register.tsx`, and it refuses a `$` put in an object. So those constants stay in `register.tsx` and are passed down.
+
+Session state that more than one module uses is the object `S` in `state.ts`, with the shared collections beside it. A value that one module alone uses stays in that module. A constant lives in the module of the code that uses it.
 
 | File | Responsibility |
 | --- | --- |
@@ -60,8 +86,8 @@ Each file in `hooks/` has one responsibility. `hooks.json` loads only `register.
 | `progress-report.ts` | How a `report_progress` call is read, and its reply |
 | `peer-sessions.ts` | The presence record of a session, the tickets other live sessions hold, the session name, and the wait between peer reads (`waitOver`) |
 | `rules.ts` | The todo rules context block |
-| `found-issues.ts` | The found-issues rule: snapshots the item keys at a user prompt and, at a normal turn end, names the new items still open (no `[x]`, `(blocked: ...)`, `(arch: ...)` or `(noted: ...)`) in a nudge prompt, at most twice per prompt; it skips a `[~]` item with `agent ... due`, the items of a prompt that asks to add, plan or order tickets, and an item the mod numbered during the turn (matched by its text); the snapshot is a fresh scan started after the prompt and not awaited there (the turn end awaits it), so a ticket written before that scan ends counts as old, and only a turn that ended with an answer rescans. A prompt queued while a turn runs takes its snapshot when that turn ends (`onMainTurnClosed`), not at queue time. The nudge quotes each label and path from a todo file as JSON text and ends with the data mark |
-| `claude-notes.ts` | The notes the mod queues for Claude | `claude-notes.ts` | The notes the mod queues for Claude |
+| `found-issues.ts` | The found-issues rule: names the new tickets still open at a turn end (see Found-issues rule) |
+| `claude-notes.ts` | The notes the mod queues for Claude |
 | `unstopped-agents.ts` | Finished agents nobody stopped: which are due to be named to Claude, once each, 10 minutes after they finish |
 | `note-quotes.ts` | Names and text as the notes quote them: one line, data inside quotes |
 | `ticket-prompts.ts` | The texts about one ticket that the mod gives Claude |
@@ -104,7 +130,7 @@ Each file in `hooks/` has one responsibility. `hooks.json` loads only `register.
 | `consolidate.ts` | Consolidate todos: copies the tickets of every todo folder into the central one |
 | `copy-marks.ts` | The marks of files Consolidate copied but did not empty, kept in the store |
 | `cut-ids.ts` | The ticket IDs of the cut folders, so a new ID never repeats one of theirs |
-| `delete-duplicates.ts` | Delete duplicate tickets: renames or removes tickets that share an ID |
+| `delete-duplicates.ts` | Delete duplicate tickets: removes identical tickets and fixes references to them |
 | `delete-empty.ts` | Delete empty todos: removes the todo files with no text |
 | `desktop-pane.tsx` | The desktop pane: the top card, the orchestrator and agent cards, and the todo heading, search and filters, with the todo cards below |
 | `disk-ids.ts` | The ticket IDs on the disk, read from every todo file, with the files that did not read |
@@ -157,134 +183,482 @@ Each file in `hooks/` has one responsibility. `hooks.json` loads only `register.
 | `trash-files.ts` | Moving a file to the trash and opening the archive, per platform |
 | `turn-hooks.ts` | The turn.step and turn.complete hooks: the token count of each model request, and the end of a turn |
 
-A module has a test file at `tests/<module>.test.tsx`, or its cases run through a named `tests/register*.test.tsx` file (52 of the 146 modules have no file of their own and are tested that way). New code gets its own test file. The `tests/register*.test.tsx` files hold the cases that run the mod through the fake engine. Its fakes come from older suites in blocks of their own, because their names repeat.
-
 ## The hooks
 
-| Hook | What the mod does |
+| Hook or command | What the mod does |
 | --- | --- |
-| `session.start` | Registers `/claudeopticon` and the two tools (`report_progress`, `move_ticket`), prunes old sessions, reads the todo, opens the pane. |
-| `command.run` | Runs `/claudeopticon`: scans the todo and opens the pane. |
+| `session.start` | Registers `/claudeopticon`, `/claudeopticon-status` and the two tools (`report_progress`, `move_ticket`), prunes old sessions, reads the todo, opens the pane. |
+| `command.run` | Runs `/claudeopticon` (scan the todo, open the pane) and `/claudeopticon-status`. |
 | `prompt.context` | Adds the todo rules as a context block, unless the `rules` option is off. |
 | `ui.render` | Draws the pane: SVG cards on the desktop app and VS Code, text on a terminal. |
-| `tool.call` | Counts each agent's tool calls, records Claude's call summaries and each call's detail (Bash command, file path relative to the repo, Grep or Glob pattern, URL, search query, agent type and model; nothing for MCP tools; at most 300 characters; a command that matches a secret pattern is stored as "(hidden)"), rereads the todo after an edit in `.claude_todo/`, and answers `report_progress` and `move_ticket`. |
+| `tool.call` | Counts each agent's tool calls, records Claude's calls, rereads the todo after an edit in `.claude_todo/`, and answers the mod's two tools. |
 | `agent.spawn` | Adds a line to each agent's prompt that asks for progress reports, and starts the agent's row. |
-| `prompt.submit` | Attaches notes for Claude: agents you named by label, moves you made by hand, IDs the mod gave or changed, the next three free ticket IDs, and claimed tickets still in progress (each at most once every 30 minutes). |
-| `turn.step` | Counts the tokens of each model request, the main conversation's and each agent's, once, at the step that used them. It takes them from the step result, or from the stop chunk when the result is missing or counts nothing, and never adds both. The count goes to the session total, both token traces and, for an agent, its card. |
-| `turn.complete` | Counts no tokens. For an agent it marks the end of its turn (the agent is then idle if nothing follows) and folds in its last counts. For the main conversation it ends Running on the Orchestrator card. |
-| `session.end` | Stores what changed since the last save, then lets the end go on. |
-| `session.compact` | Records the token count at a compaction, so the graph can start "since compact" from there. |
+| `prompt.submit` | Attaches notes for Claude and notes a background agent's end. |
+| `turn.step` | Counts the tokens of each model request. |
+| `turn.complete` | Marks the end of a turn. Counts no tokens. |
+| `session.end` | Saves what changed since the last save, then lets the end go on. |
+| `session.compact` | Records the token count at a compaction. |
 
-A clock tick each second refreshes running agents. A request that counts tokens is counted before the step returns, so the count is drawn in order. The store is one JSON file every session shares, and each write rewrites all of it, so the keys that change all the time (the token total and series with each model request, the agent rows with each refresh of a working agent) are written at most every 20 seconds (`SAVE_EVERY_MS` in `save-cadence.ts`), and at once at the end of each turn and of the session (`flushSaves`). A hot reload can lose up to 20 seconds of counts. The keys that change rarely (claims, planned tickets, the title, the label base) are written when they change. An agent missing from the agent list for 15 seconds ends with the status `ended`. Agent rows (the last 200) are saved per session, so a reload keeps start times, counts, links and progress. A finished agent's row is stored without the fields only a live agent uses (its current step, progress and automatic ticket links); its brief is kept, cut to 600 characters, and so are its own claims, so an agent resumed after a reload still links its tickets (`storedRow`). The mod also stores how many agents came before the first kept row (`agents-base:<session id>`), so labels count from there and A201 stays A201 after a reload. A label's font size shrinks with its length so it fits its 28 px circle with room to spare (at most 17 px of text, measured for Instrument Sans, the widest of the fallback fonts). Chat names are read up to six digits. There are 16 agent colors, most distinct first (each the OKLab color farthest from those before it). An agent takes the first color that no live agent holds when it starts, and keeps the slot it was first drawn with (`pinColorSlots` in `agent-refresh.ts`, called by each pane render); the color is free again from the time the agent ends or goes idle (`colorSlots` in `agent-colors.ts`). With all 16 held, a new agent shares the color with the fewest holders, so a color can repeat but no agent waits.
+The mod uses the engine's model call (`$.model.complete`) and the output-truncation flag of `process.run`. An older Claude Code version may lack them.
 
-An agent is idle when its turn ends (`turn.complete` with its ID) and no tool call or model request of its own follows. Claude Code keeps such an agent open until something stops it. The card shows it as Idle, out of the live count, its time and timeline bar stopped at the end of the turn, and its last command as "Last:". Its next call or request ends the idle time. `buildView` links only live agents (neither ended nor idle) to tickets, the same rule `holdings` uses for the presence record, so a finished or idle agent draws no owner chip and moves no box, on this board or a peer's. An agent idle for 10 minutes (`IDLE_CLEAR_MS` in `view-model.ts`) is filed with the finished agents by `ledger`: the headings and the top card count it as finished.
+### Tool call records
 
-When an agent leaves the live state (completed, failed, killed or ended) and tickets linked to it are still open or in progress, the mod queues one note for Claude, once per agent, naming up to five of them and asking Claude to close each one whose work is done. It goes with the next tool result or prompt. The mod never changes a box for this.
+For each call of the main conversation, the mod records a summary and a detail. The detail is the Bash command, the file path relative to the repo, the Grep or Glob pattern, the URL, the search query, or the agent type and model. It records no detail for MCP tools.
 
-A finished agent stays open until something stops it: Claude Code lists it as `completed` until TaskStop drops it, and its own status line counts it as working. Once for each such agent, 10 minutes after the list first shows it so (`UNSTOPPED_MS` in `unstopped-agents.ts`, which leaves the dispatcher its turn to check the result), the mod tells Claude: "A12 (task <id>) finished at 19:05 and is not stopped. Stop it with TaskStop, unless you will send it follow-up work." An agent held as waiting on its own background work is not finished. An agent stopped, or resumed, in those 10 minutes is not named, and a note already queued for it is taken back before it is told; a resumed one starts over when it finishes again. At most 5 such notes wait at once (`UNSTOPPED_NOTES_MAX`); an agent over that stays due and is named after they are told. The rules text says the same: stop an agent once its result is checked, unless it gets follow-up work.
+A detail is at most 300 characters. One that matches a secret pattern is stored as "(hidden)".
 
-Time limits keep one stuck call from holding the mod. One outside call (a trash command, `osascript`, `rmdir`, `mkdir`, `git`, `printenv`, `open`) or one job under the write lock waits at most 20 seconds (`RUN_LIMIT_MS`). A file read (exists, list, stat, a todo read) goes through `fsBounded` and gives up after the call limit, 15 to 20 seconds, as a failed read (`NoAnswer`). The writes of a todo file are not bounded; the `.git` file reads are. The session file is the exception: its calls (`fsTimed`) wait at most as long as a store call, and a call that gives no answer marks the file stalled, so no hook waits on its saves (the same stall guard as the store). The statement that every outside call a job makes is bounded holds for processes. One store call waits at most 5 seconds (`STORE_LIMIT_MS`). A call that runs over counts as failed. A command is killed by the engine one second after the limit (`timeoutMs`); any other call is not stopped, and its late result is dropped. A failed store read is never taken for an absent key, and a failed store write is tried again, with a wait that doubles up to 5 minutes (`backoff.ts`).
+### Prompt notes
 
-The values of `agents`, `agents-base`, `agents-cut`, `series` and `tokens` live in the session's own file, `<CLAUDE_PLUGIN_DATA>/sessions/<session id>.json` (`session-file.ts`): read once a load, written whole to a temporary name and moved over the file with `mv`, so a crash never leaves half a file, and written by that session alone, so no session rewrites another's data. A value the file does not hold yet is read from the store key of an older version, and the store key is removed once the file holds it. A file that exists but does not read is a failed read: its group stays unloaded and unsaved until a read works, so it is never written over. The session file is used on macOS and Linux only (it needs a path that starts with `/`, and the `mv` and `rm` commands); on Windows the values stay in the store. Where the data folder cannot be had (no `CLAUDE_PLUGIN_DATA`), a first write of a value fails, or the file did not read three times in a row, the value goes to the store key as before, and the mod tells it once. A failed call for the data folder is asked again by the next call. A value the file already holds is never moved back to the store: its save fails, is tried again and is told. Each write goes to a temporary name of its own, so a late write never lands under a newer one. A file that reads but is not a record is kept as `<session id>.json.bad` before it is replaced. The file is kept per session ID: after a `/clear` the next flush writes every group to the new ID's file. `/claudeopticon-status` names the file in use or the reason for the store, and whether the kept state is loaded (a read that fails waits 1 s, doubling to 30 s, and after five in a row one toast says that nothing new is saved: `load-failures.ts`). The store holds the rest of the data per session (`orchestrator`, `orchestrator-title`, each followed by `:<session id>`, and the file values where no file is used), `reserved:<repo root>`, `told-notes:<session id>` (the renumbering, numbering and removal notes not yet told to Claude, and the archive reference fixes a press could not finish; they survive a reload), `archive-wrote:<record>` (keyed by the archive file's real path, in one spelling, so every session that reaches the folder shares it; a key of the older per-session form is still pruned), and `consolidate-marks:<central folder path>` (the Consolidate retry record). A cleared session loses its session file (removed with `rm`, emptied where that fails) and its `presence:<session id>` and `told-notes:<session id>` keys too, and keys are removed, not overwritten with null. The list `sessions-recent` holds the newest 20 sessions, plus every session that noted itself in the last hour, each with the time it last noted itself. A running session notes itself every 10 minutes. A session falls off the list when it is older than the last 20 and has not noted itself for an hour. Its keys are then cleared in two steps: it waits in `sessions-dropping` for 20 more minutes, so a live session whose note was lost in a race can note itself again first. A session can also leave the list in a write race (two sessions read the list, and the second write drops the first one's note); it was never found dropped, so its keys stayed for good. Each note also lists the store's keys and queues every session that holds a per-session key (a key whose text after the first `:` has the shape of a session ID, so `reserved:<repo root>` and `archive-wrote:<archive path>` are never taken for one) or a session file but is not in the list, through the same two steps, so a live session whose note was lost keeps its keys (`storedSessionIds`). The key `archived:<session id>` is no longer written (the board has no Done column); pruning still clears old ones.
+With a prompt, `prompt.submit` adds: agents the user named by label, moves made by hand, IDs the mod gave or changed, the next three free IDs, and claimed tickets still in progress (each at most once every 30 minutes). The free IDs and the in-progress line need the `rules` option.
 
-**Stop** runs the `TaskStop` tool with the agent's ID. That aborts the agent's loop: no more turns, no summary.
+Notes leave the waiting lists while the prompt is in flight. A dropped or failed prompt puts them back. A move not yet told with a tool result goes with the next prompt.
 
-The todo folder is scanned every 3 seconds, and fully reread once a minute.
+### Token counts
 
-Every todo read goes through `readTodo` and every todo write through `writeIfUnchanged`, both in `todo-io.ts`. `readTodo` never takes a failed read for an empty or absent file: a read that throws is "missing" only when the disk says nothing stands at the path. A file that is not valid UTF-8 (the engine shows each bad byte as U+FFFD, and a write would store that) or that holds NUL (UTF-16 text) is a failed read too, so no write replaces it; a valid file that holds a real U+FFFD still reads. The engine's own write makes a missing folder, so the mod runs no `mkdir -p` for a todo write. The archive move does not write an archive file that the move would take past 4 MiB less 64 KiB (the engine reads and writes at most 4 MiB): one toast names the file as full, the tickets stay in their file, and renaming the archive file starts a new one. `writeIfUnchanged` checks the folder's trust and the file's place, then reads the file again, compares it with the text the caller worked from, and writes with no `await` between that read and the write, so an edit made meanwhile is never written over. A file that changed is skipped, and the next scan works from the new text. A file that fails to read three passes in a row is left out when new IDs are chosen (`unread-files.ts`). Two gates enforce the layers on the source: `scripts/check-reads.ts` and `scripts/check-writes.ts` fail on any `fs.read` or `fs.write` of a todo file that goes around them, and on any way around the `fs.read(` and `fs.write(` text (an alias, a destructured call). The scans see `fs.read` and `fs.write` calls only: a todo change made by a process command is not seen. Both also fail on an allowed entry that exempts no call. The few allowed calls on files that are no todo file are listed with their reasons in `tests/read-scan.ts` and `tests/write-scan.ts`.
+`turn.step` counts each model request once, at the step that used it, for the main conversation and for agents. It takes usage from the step result, or from the stop chunk when the result is missing or empty, and never adds both. A request is counted before the step returns, so counts are drawn in order.
+
+The count goes to the session total, both token lines of the graph and, for an agent, its card. The mod never counts a whole run at its end, so a compaction splits the tokens at the right place.
+
+At `turn.complete`, an agent is marked idle if nothing follows, and its last counts are folded in. For the main conversation, "Running" on the Orchestrator card ends.
+
+## Timing
+
+A clock tick each second refreshes running agents. The todo folders are scanned every 3 seconds and fully reread once a minute.
+
+## Saved data
+
+### The store
+
+Each write of the store rewrites the whole file, which every session shares. So the keys that change all the time (token total and series, agent rows) are written at most every 20 seconds (`SAVE_EVERY_MS` in `save-cadence.ts`), and at once at the end of each turn and of the session (`flushSaves`). A hot reload can lose up to 20 seconds of counts.
+
+Keys that change rarely (claims, planned tickets, the headline, the label base) are written when they change. The store has a 4 MiB limit, past which every write is refused.
+
+The [data and privacy page](data-and-privacy.md#the-shared-store) lists the keys.
+
+### The session file
+
+`agents`, `agents-base`, `agents-cut`, `series` and `tokens` live in the session's own file, `<CLAUDE_PLUGIN_DATA>/sessions/<session id>.json` (`session-file.ts`). It is read once per load and written only by that session. It is written whole to a temporary name and moved over with `mv`, so a crash never leaves half a file.
+
+A value the file does not yet hold is read from the store key of an older version. The key is removed once the file holds it.
+
+A file that exists but does not read is a failed read. Its values stay unloaded and unsaved until a read works, so it is never written over. A file that reads but is not a record is kept as `<session id>.json.bad` before it is replaced.
+
+The session file is used on macOS and Linux only, because it needs a path that starts with `/`, `mv` and `rm`. On Windows the values stay in the store.
+
+The values also go to the store when there is no `CLAUDE_PLUGIN_DATA`, when the first write of a value fails, or when the file failed to read three times in a row. The mod says so once. A failed call for the data folder is asked again by the next call.
+
+A value the file already holds is never moved back to the store: its save fails, is retried and is reported. Each write uses its own temporary name, so a late write never lands under a newer one. After `/clear`, the next save writes every value to the new ID's file.
+
+`/claudeopticon-status` names the file in use, or why the store is used, and whether the saved state is loaded.
+
+### Failed loads
+
+A failed load of saved state is retried after 1 second, doubling to 30 seconds. After five failures in a row, one toast says that nothing new is saved (`load-failures.ts`).
+
+A failed store read is never taken for a missing key. A failed store write is retried with a wait that doubles up to 5 minutes (`backoff.ts`).
+
+### Sessions list and cleanup
+
+`sessions-recent` holds the newest 20 sessions, plus every session that noted itself in the last hour. A running session notes itself every 10 minutes. A toast shows when five notes fail.
+
+A session that falls off the list is cleared in two steps. First it waits 20 minutes in `sessions-dropping`, so that a live session whose note was lost can note itself again. Then its keys are removed (not set to null), and its session file is removed with `rm`, or emptied if that fails.
+
+Two sessions can write the list at once, and the second write drops the first one's note. So each note also lists the store's keys and queues every unlisted session that has a per-session key or a session file (`storedSessionIds`). A key counts as per-session only if the text after its first `:` has the shape of a session ID. Shared keys such as `reserved:` and `archive-wrote:` are never taken for one.
+
+The old key `archived:<session id>` is no longer written; pruning still clears old ones.
+
+## Time limits
+
+Time limits keep one stuck call from holding the mod (`time-limit.ts`, `fs-bounds.ts`).
+
+| Call | Limit |
+| --- | --- |
+| A process (trash command, `osascript`, `rmdir`, `mkdir`, `git`, `printenv`, `open`) or a job under the write lock | 20 s (`RUN_LIMIT_MS`) |
+| A file read: exists, list, stat, todo read (`fsBounded`) | 15 to 20 s, then `NoAnswer`, a failed read |
+| Reads of `.git` files | Bounded |
+| Session file calls (`fsTimed`) | As long as a store call |
+| One store call | 5 s (`STORE_LIMIT_MS`) |
+| Writes of todo files | None |
+
+A call that runs over counts as failed. The engine kills a command one second after its limit (`timeoutMs`). Other calls are not stopped, and their late results are dropped.
+
+A session file call with no answer marks the file as stalled, so that no hook waits on its saves. The store has the same guard. The session-end save also keeps to the hook's time budget.
+
+## Agents
+
+### Rows and labels
+
+The last 200 agent rows are saved per session, so a reload keeps start times, counts, links and progress. A finished agent's row drops the fields only a live agent uses: current step, progress and automatic links (`storedRow`). It keeps its own claims and its brief cut to 600 characters, so a resumed agent still links its tickets.
+
+`agents-base` records how many agents came before the first kept row, so A201 stays A201 after a reload. `agents-cut` keeps the IDs of up to 5000 dropped rows.
+
+A label's font shrinks with its length to fit its 28 px circle: at most 17 px of text, sized for the widest fallback font. Labels in chat are read up to six digits.
+
+### Colors
+
+There are 16 agent colors, ordered so that each is the OKLab color farthest from those before it. A new agent takes the first color that no live agent holds, and keeps the slot it was first drawn with (`pinColorSlots` in `agent-refresh.ts`). The color is free again when the agent ends or goes idle. With all 16 held, a new agent shares the color with the fewest holders.
+
+### Idle agents
+
+An agent is idle when its turn ends and no tool call or model request of its own follows. Claude Code keeps it open until something stops it. The card shows Idle, with its time stopped at the end of the turn. Its next call or request ends the idle time.
+
+`buildView` links only live agents (not ended, not idle) to tickets. The presence record uses the same rule (`holdings`). So a finished agent draws no tag and moves no box, here or on a peer's board.
+
+After 10 minutes idle (`IDLE_CLEAR_MS` in `view-model.ts`), `ledger` counts the agent as finished.
+
+### Ended and waiting agents
+
+An agent missing from the engine's agent list for 15 seconds gets the status `ended`. A background agent whose turn ends while its own background command runs is `waiting`, and counts as live. It stays so until a later notice reports its final end, or that it failed or was stopped.
+
+**Stop** runs the engine's `TaskStop` tool with the agent's ID. That ends the agent's loop: no more turns and no summary. The button is drawn in the agent card, with a blank pane button over it to take the press.
+
+### Notes about agents
+
+When an agent leaves the live state while linked tickets are open or in progress, the mod queues one note for Claude, naming up to five of them. It asks Claude to close each one whose work is done. The mod never changes a box for this.
+
+A finished agent stays `completed` in the engine's list until `TaskStop` drops it. Ten minutes after the list first shows it so (`UNSTOPPED_MS` in `unstopped-agents.ts`), the mod asks Claude once to stop it. The wait gives Claude time to check the result.
+
+An agent that is waiting, stopped or resumed within those 10 minutes is not named, and a queued note is taken back. A resumed agent starts over when it finishes again. At most 5 such notes wait at once; others follow after those are told.
 
 ## Reading the todo
 
-The mod shows the tickets of every `.claude_todo/` folder in the repo together, as if they were one todo. It finds the folders when it starts, with `git ls-files` (tracked, untracked and ignored folders; at most 20). A folder under an ignored directory is not found; an ignored `.claude_todo` is. A listed folder that resolves outside the repo is skipped with a toast and never read. From a git worktree it adds the main checkout's folders. Outside a repo, or if git fails, only the nearest folder counts. It never reads the global one in the home `.claude` folder. Each scan also looks for the nearest folder without git, so a folder made later in the session's folder or above it shows at once. When the session's folder changes (the desktop app starts a session in a spare folder, then moves it to the project), the next scan or prompt finds the folders again from nothing: the board, the next free IDs, the ID block and reservations, and the repo and central roots then belong to the new folder only, and the old repo's folders leave the board. The move is read from the session's project root (`$.session.root()`), which a shell `cd` does not change. When a shell `cd` has taken `.` out of that root, the folder search starts at the root instead of `.`, so a command run in another folder never empties or moves the board. Files of the same name in different folders stay two files. The ticket view draws one board for all files, with the tickets of every file in each column (files in their order break ties), and one header card with a row per file. A row shows its folder only when another row has the same name. The list view draws a card set per file. Each ticket keeps its source folder and file, so a change goes back to that file and a prompt to Claude names its real path. The files in the known folders are rescanned every 3 s and at each resync. Three buttons tidy the files. Consolidate todos moves every non-blank line of the other top-level todo files (other folders, and the central folder's extra files) into one target file in the central folder (`<root of the main checkout>/.claude_todo/`): `TODO.md` if it exists (any letter case), else `TODO.html`, else the only top-level todo file, else a new `TODO.md`. A todo file is any top-level or archive file whose name ends in `.md` or `.html`, in any case (`todo-file-names.ts`); a `.html` file also reads HTML checkbox items (see HTML checkbox items). A source whose items would not read the same in the target's kind (a `.html` file with HTML items, a `.md` target) is not copied: it stays and the toast names it. Each file is a block under a `## From <place>/<file>` heading, and a clashing item ID gets the next one that no file uses, with references in the same file following. A press ends with one toast that joins every refusal and the result, cut at 1500 characters (`TOAST_MAX`); "Moved 0 files" is left out when a note explains why. Archive files of other folders go to the same-named central archive file. The target is read again to confirm the block, and a source is then emptied only if its text is still what was copied. An empty top-level file keeps a header row that says Empty. Delete empty todos moves `.md` and `.html` files with no text to the system trash (read again just before; `/usr/bin/trash`, then Finder through `osascript`, on macOS; `gio trash`, `trash-put`, then `kioclient5` on Linux; PowerShell `SendToRecycleBin` on Windows). A move counts only when the command succeeds and the file is gone, and it never falls back to an outright delete. Then it tries a non-recursive `rmdir` on the emptied `archive/` and folder. It never takes the target or `categories.json`. Windows paths (`C:/...`) pass the same trust rules. Delete duplicate tickets keeps the first of each group, within one `## From` section (or before the first), of top-level tickets with no indented lines under them that are identical apart from their own leading ID, removes the rest from the target, and rewrites references in the target and the central archive files. The button stays after a failed archive reference fix, and the next press tries it again. In the archive files a ticket's own leading ID never changes. Consolidate reads, writes and empties no file behind a symlink. The paths must be absolute, free of symlinks, inside the main checkout and not the global folder. All three are off in a linked worktree and when the main folder would be the global one. A line's `#T<n>` ID is the item's key. Without an ID, the key is the item's text. Outside the folder nearest to the session folder the key also carries the folder, so equal IDs in two folders stay two items. `categories.json` lives in the nearest folder only.
+### Finding folders
+
+The mod finds `.claude_todo/` folders at start with `git ls-files`: tracked, untracked and ignored ones, at most 20. A folder under an ignored directory is not found. A listed folder that resolves outside the repo is skipped with a toast and never read.
+
+From a git worktree the main checkout's folders are added. Outside a repo, or if git fails, only the nearest folder counts. The global folder in the home `.claude` is never read. Each scan also looks for the nearest folder without git, so a new one above the session's folder shows at once.
+
+### Folder moves
+
+The desktop app can start a session in a spare folder and then move it to the project. The next scan or prompt then finds folders again from nothing. The board, free IDs, ID block, reservations and repo roots belong to the new folder only.
+
+The move is read from the session's project root (`$.session.root()`), which a shell `cd` does not change. When a `cd` takes `.` out of that root, the folder search starts at the root instead. If the repo layout cannot be read, a toast says so.
+
+### Files and keys
+
+A todo file is any top-level or archive file whose name ends in `.md` or `.html`, in any case (`todo-file-names.ts`). Files of the same name in different folders stay two files. Each ticket keeps its source folder and file.
+
+A `#T<n>` ID is a ticket's key. Without an ID, the key is the ticket's text. Outside the folder nearest the session, the key also carries the folder. `categories.json` lives in the nearest folder only.
+
+### Safe reads and writes
+
+Every todo read goes through `readTodo` and every write through `writeIfUnchanged`, both in `todo-io.ts`. A read that throws is "missing" only when the disk says nothing is at the path.
+
+A file that is not valid UTF-8, or holds NUL (UTF-16 text), is a failed read. The engine shows a bad byte as U+FFFD, and a write would store that. A valid file with a real U+FFFD still reads.
+
+`writeIfUnchanged` checks the folder's trust and the file's place, reads the file again, and compares it with the text the caller used. No `await` sits between that read and the write. A changed file is skipped, and the next scan works from the new text.
+
+A file that fails to read three passes in a row is left out when new IDs are chosen (`unread-files.ts`). The engine's write makes a missing folder, so no `mkdir -p` is needed.
+
+### Source gates
+
+`scripts/check-reads.ts` and `scripts/check-writes.ts` fail on any `fs.read` or `fs.write` of a todo file that goes around these two functions. They also fail on ways around the text `fs.read(` or `fs.write(`, such as an alias or a destructured call, and on an allowed entry that exempts no call.
+
+The allowed calls on other files are listed with reasons in `tests/read-scan.ts` and `tests/write-scan.ts`. A todo change made by a process command is not seen.
+
+### Markdown rules
+
+Only top-level checkbox lines and their blocks are tickets. `markdown-blocks.ts` follows the CommonMark block structure to tell tickets from examples in code fences, quotes and indented code. ATX headings may be indented up to 3 spaces; setext headings are not read. Nesting is capped at 64 containers per line.
 
 ### HTML checkbox items
 
-Each module that reads or writes todo lines takes the file's kind, `md` or `html`, from its name (`todoKind`), never from its content. A `.md` file reads only Markdown checkbox lines, exactly as before. A `.html` file reads them too, and HTML items (`html-items.ts`):
+Each module takes the file kind, `md` or `html`, from the file name (`todoKind`), never from its content. The [todo format page](todo-format.md#html-todo-files) gives the user rules. The points below are for the parser.
 
-- One item is one line: an optional indent, `<li>` (any case; spaces after it are read too), an `<input>` tag, the text, `</li>`, optional spaces. The tag is read by hand, left to right, once: names in any case, values in double or single quotes, attributes in any order, `>` or `/>`. It must have `type="checkbox"`. `checked`, `checked=""` or `checked="checked"` is done (`x`), `data-state="queued"` queued (`>`), `data-state="in-progress"` in progress (`~`), none open; `checked` with a data-state is done. An unquoted value, a doubled attribute, another `checked` value or another `data-state` makes the line no item, so it is never written.
-- The text is everything between the tag (and the spaces after it) and `</li>`. A text that holds `<li`, `</li>` or `<input` (any case) is two items on one line: the line is no item. The board shows it with `&amp; &lt; &gt; &quot; &#39;` decoded; the ID rules, keys and references are a Markdown item's, read on that text. Numbering puts `#Txxxx ` at the start of the text. A rename (Consolidate, Delete duplicate tickets) changes the text only, never the tag, and never a part of a line inside an HTML comment or a `<pre>`, `<script>`, `<style>` or `<textarea>` element (`htmlRegionSpans`). A write never re-encodes text.
-- A box change rewrites only the input tag, to `<input type="checkbox">`, `<input type="checkbox" data-state="queued">`, `<input type="checkbox" data-state="in-progress">` or `<input type="checkbox" checked>`. Every other byte of the line stays, and the tag's other attributes stay, in order, after the box attributes, each name spelled as written; a `/>` end stays, with the spaces before it.
-- Examples (`item-lines.ts` `lineMask`): a Markdown checkbox or ATX heading line is an example when the CommonMark mask of `markdown-blocks.ts` says so, as in 1.0.9 (so a Markdown line right under an HTML line is in its HTML block), or when it is in an HTML region (a comment opened mid-line is no HTML block). Every other line is an example only inside an HTML comment or a `<pre>`, `<script>`, `<style>` or `<textarea>` element (`html-regions.ts`), opened or closed anywhere in a line: a line that starts inside one, or ends with one open. Outside a region a tag (`<` and a letter) is read to its `>` with its quoted values skipped, so a `<!--` or `<pre` in an attribute value opens nothing. So an HTML block, an indent or a code fence never hides an HTML item.
-- Nesting (`item-tree.ts`): a ticket's block is its line and the lines under it that are blank-then-indented or indented past it; a Markdown ticket also takes wrapped text (`continuesParagraph`), an HTML item none: it ends at its `</li>`. In a `.html` file a line that is only `<ul>`, `<ol>` (attributes allowed), `</ul>` or `</ol>` goes on the block when the next non-blank line is indented past the item, and a close goes on it too when it closes a list tag the block took. A Markdown ticket is top-level at indent 0; an HTML item is top-level at any indent when no top-level ticket's block above holds it. The archive moves a done top-level HTML item with its block on the Markdown terms; a block line that holds `<input` (any case), or `type="checkbox"` (the rest of a tag split over lines), and is no done item counts as open and holds the block. Delete duplicate tickets folds only top-level HTML items with no lines in their block, compared tag, text and tail letter for letter past the leading ID.
-- Headings: `<h1>` to `<h6>` on one line are headings too, for the archive's "same heading" placement and the board's line places.
+An HTML item line is an optional indent, `<li>`, an `<input>` tag, the text, `</li>`, optional spaces. `html-items.ts` reads the tag by hand, once, left to right. It must have `type="checkbox"`.
+
+`checked`, `checked=""` or `checked="checked"` is done. `data-state="queued"` is queued and `data-state="in-progress"` is in progress; `checked` wins over a data state. An unquoted value, a doubled attribute or any other value makes the line no item.
+
+A text that holds `<li`, `</li>` or `<input` is two items on one line, so the line is no item. ID rules, keys and references read the decoded text. Numbering puts `#Txxxx ` at the start of the text. A rename changes text only, never the tag. A write never re-encodes text.
+
+A box change writes one of four input tags. Other bytes of the line stay. Other attributes stay after the box attributes, in order and as spelled.
+
+### Examples in HTML files
+
+`lineMask` in `item-lines.ts` decides which lines are examples. A Markdown checkbox or heading line is one when the CommonMark mask says so (so a Markdown line right under an HTML line is in its HTML block), or when it is in an HTML region.
+
+Every other line is an example only inside an HTML comment or a `<pre>`, `<script>`, `<style>` or `<textarea>` element (`html-regions.ts`). A region can open or close anywhere in a line. Outside a region, a tag is read to its `>` with quoted values skipped, so a `<!--` inside an attribute opens nothing.
+
+An HTML block, an indent or a code fence never hides an HTML item. Consolidate and Delete duplicate tickets never rename an ID in a region (`htmlRegionSpans`).
+
+### Ticket blocks
+
+`item-tree.ts` defines a ticket's block: its line, then following lines that are indented past it, blank lines between them included. A Markdown ticket also takes wrapped text (`continuesParagraph`). An HTML item takes none: it ends at `</li>`.
+
+In a `.html` file, a line with only `<ul>`, `<ol>`, `</ul>` or `</ol>` joins the block when the next non-blank line is indented past the item. A close tag also joins when it closes a list that the block opened.
+
+A Markdown ticket is top-level at indent 0. An HTML item is top-level at any indent when no top-level block above holds it. `<h1>` to `<h6>` on one line count as headings.
 
 ## IDs, numbering and the archive
 
-A ticket ID is `#T` followed by a digit and then digits or letters, read without regard to case and ending at a word boundary, so `#T12` and `#T002A` are IDs and `#TODO` is not. Other prefixes keep the older form, letters then digits. The part after `#T` is a base-36 number (`25` is 77, `0026` is 78), so old and new IDs share one number line. The next free ID is one more than the highest value in every live and archive file of every known folder, written as 4 characters with leading zeros, and a form that starts with a letter is skipped. After `#T9ZZZ` the IDs grow to 5 characters. The number line ends at `#T20000`: a `#T` word at or past it, or with more than 6 characters after the `T`, is a plain word, so a stray tag such as `#T20241005` never moves the next IDs.
+### ID values
 
-Two sessions in one repo must not give the same ID, and the engine store has only get and set, so the mod claims IDs in blocks on disk. A block is 8 ID values. A session claims a block by making an entry named for the block in a claim folder, with a create that fails when the name is taken (`mkdir` without `-p`; on Windows a file opened with CreateNew). The operating system makes that atomic, so one block has one holder. The main claim folder is `claudeopticon/id-claims` in the git common directory, the same for every worktree of the repo. When that folder cannot be made and the common directory is `<root>/.git`, the fallback is `<root>/.claude_work/claudeopticon-id-claims`. With no git at all, the primary todo folder's parent keys one folder. A claim's age is its directory's modification time, read with `fs.stat` (the engine's `fs.list` gives 0 for a directory); a time that cannot be read counts the claim as live, never as stale. A session lists both folders before it claims and again after: if the other folder now holds a claim on the same block, it deletes its own claim and tries the next block. Both may give up, so a block can become a gap in the numbers, never a duplicate. A holder gives out new IDs from its block for 2 hours (`CLAIM_USE_MS`); a claim is stale after 4 hours (`CLAIM_MS`), and then another session may take the block over with the next generation's name (`<block>.<generation>`), which is just as atomic. A named ID stays reserved for 2 hours. Once an hour the mod deletes stale claim entries below the next free block, and always keeps the newest entry of each block. When no folder works, the claim fails, or no block is free among the blocks scanned, no ID is given and a toast says so. The text reads "no block is free among the N blocks scanned from X on (a held by a live claim, b claimed by another session first, c held in the other claim folder)".
+A ticket ID is `#T`, a digit, then digits or letters, in any case, ending at a word boundary. So `#T12` and `#T002A` are IDs and `#TODO` is not. Other prefixes keep the older form, letters then digits.
 
-Each scan first numbers, then archives, in each top-level todo file of a trusted folder (inside the main checkout, not the global one, no symlink). Numbering gives each checkbox line that has no ID the next free one, right after the box, once the line has been seen without an ID for 5 seconds. Archive files are never numbered. A line whose text starts with an ID keeps it as its own and is not numbered. A line that names an ID elsewhere keeps that ID as its own only when no other ticket owns it as its leading ID; a line that only refers to an owned ID, such as `Follow up on #T0005`, gets a new number of its own. If numbering wrote a file, the scan starts again before the archive step, so the archive step never works from old text.
+The part after `#T` is a base-36 number, so old and new IDs share one number line. The next free ID is one more than the highest value in every live and archive file of every known folder, written with at least 4 characters. A form that starts with a letter is skipped.
 
-The archive step moves each top-level `- [x]` line, with the indented lines under it, to `archive/<same name>`, once every box in that block has been checked for 5 seconds. A block with an open subtask stays. Each block goes under the heading it had, the nearest heading above it outside code fences: at the end of that heading's section in the archive, or under a new copy of the heading at the end. Headings, notes and prose stay in the live file. The order is the same as Consolidate's: write the archive, read it back to confirm the blocks, read the source again, and write it without the blocks only if it did not change. A wrapped line with no indent directly under a closed block is part of the block and moves with it; prose after a blank line stays. An archive with mixed line endings is written back with one ending (CRLF if any line has it), and trailing blank lines are cut to one line end. An ATX heading may be indented 0 to 3 spaces; setext headings are not read, so a ticket under one files under the heading above. Nesting is capped at 64 containers per line. A symlinked archive, an unwritable archive, a write that is not on disk and a thrown error each give one toast per file, and the ticket stays. A retry skips a block only when its lines are already in the archive in that order and the store's record of what this mod wrote last to that archive file (`archive-wrote`) holds the block; a block that stands there from another source is written again. The board has no Done column and the store keeps no list of archived tickets. A file's header row counts its same-named archive file, and the Todo heading counts every archive file.
+The number line ends at `#T20000`. A `#T` word at or past it, or with more than 6 characters after the `T`, is a plain word. So a tag such as `#T20241005` never moves the next IDs.
 
-**Show completed (N)** opens the archive file of the central folder (else the primary folder) with the system's opener: `open` on macOS, `xdg-open` on Linux, `explorer.exe` on Windows, with no shell. It makes the file if it is missing, and N counts the closed tickets in every archive file. The desktop app draws a link only for `https://` addresses, so this is a button and not a link.
+### ID claim blocks
+
+Two sessions in one repo must not give out the same ID. The store has only get and set, so the mod claims IDs on disk in blocks of 8 values.
+
+A session claims a block by making an entry named for it, with a create that fails if the name is taken (`mkdir` without `-p`; on Windows, a file opened with CreateNew). The operating system makes that atomic.
+
+The claim folder is `claudeopticon/id-claims` in the git common directory, shared by all worktrees. If it cannot be made and that directory is `<root>/.git`, the fallback is `<root>/.claude_work/claudeopticon-id-claims`. Without git, the parent of the primary todo folder keys one folder. `git-file.ts` reads the common directory from `.git` when `git` fails.
+
+A session lists both folders before and after it claims. If the other folder holds a claim on the same block, it deletes its own and tries the next block. Both may give up, so a block can become a gap, never a duplicate.
+
+### Claim age and cleanup
+
+A claim's age is its directory's modification time from `fs.stat`. The engine's `fs.list` gives 0 for a directory, so it cannot be used. An unreadable time counts as live.
+
+| Time | Meaning |
+| --- | --- |
+| 2 hours (`CLAIM_USE_MS`) | A holder gives out IDs from its block; a named ID stays reserved |
+| 4 hours (`CLAIM_MS`) | The claim is stale and another session may take the block over, as `<block>.<generation>` |
+
+At most once an hour, the mod deletes stale entries below the next free block and keeps the newest of each block.
+
+When no folder works, a claim fails, or no scanned block is free, no ID is given and a toast says so. The last case reads "no block is free among the N blocks scanned from X on", with counts for blocks held by a live claim, claimed first by another session, or held in the other claim folder.
+
+### Numbering
+
+Each scan first numbers, then archives, each top-level todo file in a trusted folder: inside the main checkout, not global, no symlink. A line with no ID gets one once it has been seen without one for 5 seconds. Archive files are never numbered.
+
+A line that starts with an ID keeps it. A line that names an ID elsewhere keeps it only when no other ticket owns it as a leading ID. So `Follow up on #T0005` gets its own number. If numbering wrote a file, the scan starts again before archiving.
+
+### Archive step
+
+A top-level done line moves, with its block, once every box in the block has been checked for 5 seconds. Each block goes under the nearest heading it had outside code fences: at the end of that section in the archive, or under a new copy of the heading.
+
+The order is: write the archive, read it back, read the source again, and write the source only if it did not change. An archive with mixed line endings is written with one (CRLF if any line has it), and trailing blank lines are cut.
+
+A move that would take the archive past 4 MiB less 64 KiB is not tried, because the engine reads and writes at most 4 MiB. A symlinked or unwritable archive, a write that is not on disk, or an error gives one toast per file.
+
+A retry skips a block only when its lines are already in the archive in order and the store's `archive-wrote` record shows the mod wrote it. A block from another source is written again.
+
+The board keeps no list of archived tickets. A file's header row counts its archive file, and the heading counts all of them.
+
+**Show completed** opens the archive of the central folder (else the primary one) with `open`, `xdg-open` or `explorer.exe`, with no shell. It is a button because the desktop draws links only for `https://` addresses.
+
+## Tidy buttons
+
+### Consolidate
+
+The central folder is `<main checkout>/.claude_todo/`. The target is `TODO.md` if present (any case), else `TODO.html`, else the only top-level todo file, else a new `TODO.md`. Every non-blank line of each other top-level file goes into a block under `## From <place>/<file>`.
+
+A `.html` file with HTML items is not copied into a `.md` target. A clashing ID gets the next unused one, and references in the same file follow. The target is read back to confirm the block, and a source is emptied only if its text is unchanged. The record `consolidate-marks` lets a retry empty without copying twice.
+
+Consolidate reads, writes and empties no file behind a symlink. Paths must be absolute, free of symlinks, inside the main checkout and outside the global folder. Windows paths (`C:/...`) follow the same rules. A toast is cut at 1500 characters (`TOAST_MAX`).
+
+### Delete empty
+
+Files are read again, then moved with `/usr/bin/trash` or `osascript` (macOS), `gio trash`, `trash-put` or `kioclient5` (Linux), or PowerShell `SendToRecycleBin` (Windows). A move counts only if the command succeeds and the file is gone. There is no fallback to a plain delete.
+
+The mod then tries a non-recursive `rmdir` on the emptied `archive/` and folder. It never takes the target or `categories.json`. A folder that cannot be listed stops the run with a toast.
+
+### Delete duplicates
+
+Within one `## From` section (or before the first), top-level tickets with no lines under them that match apart from their leading ID form a group. The first stays. References are rewritten in the target and the central archive files. A ticket's own leading ID never changes in an archive file.
+
+A failed archive fix is saved in the store and survives a reload, so the next press retries it.
 
 ## Linking agents to tickets
 
-Strongest first: the ID in the agent's description or prompt (a whole ID: `#T1` does not match `#T12`); a `report_progress` claim; a Haiku match of the task against open items (at most three); a quote of the item's text. Only running agents link.
+Only running agents link. From strongest to weakest, a link comes from:
 
-The main conversation (the orchestrator) claims a ticket when, in this session, an Edit or Write of a todo file by the main conversation, or a main-conversation Bash command whose text names `.claude_todo` (a script that rewrites a box), moves its box to `[~]`, when a main-conversation `report_progress` names it, or when the Send button sends it. The status button claims only a ticket whose box is already `[~]`: a status ask starts no work, and a claim on a ticket never seen in progress would never end. A helper agent's edit or report never claims for it. A claim ends when the ticket is done or gone, or when its box goes back to `[ ]` or `[>]` after it was seen in progress, or when `move_ticket` moves it to open or queued while its box is already there (the box does not change, so no dialog shows). Claims are stored per session (`orchestrator:<session id>`), so a reload keeps them. Its card shows Running between `prompt.submit` and the main `turn.complete`, and its O tag blinks only then. Its title is the `title` the main conversation last sent with `report_progress` (helper agents' titles are ignored; at most 80 characters; stored per session as `orchestrator-title:<session id>`, cleared when it owns no tickets), else the first claimed ticket's text plus " and N more". A Bash command that does not name `.claude_todo` does not claim. The board is scanned just before the call, so a box a helper changed earlier is not counted as the call's.
+1. the ID in the agent's description or prompt (a whole ID: `#T1` does not match `#T12`);
+2. a claim made with `report_progress`;
+3. a Haiku match of the task against open tickets, queued ones included, at most three;
+4. a quote of the ticket's text.
 
-### Peer sessions
+## Claims of the main conversation
 
-The store is one JSON file shared by every session on the machine, so sessions on one repo can see each other through it. Each session writes `presence:<session id>` = `{ v: 1, sessionId, name?, root, tickets, agentTickets, planned, seenAt }`: `root` is the main checkout's root (worktrees of one repo match), `tickets` the tickets its main conversation holds, `agentTickets` those its live agents hold, `planned` those its main conversation queued (`planned` is absent in a 0.9.16 record and reads as empty), `seenAt` the clock time of the write. A session writes its record at once when its holdings or name change, and otherwise every 30 seconds as a heartbeat (`PRESENCE_EVERY_MS`): each write rewrites the whole shared store file, and a 5-second heartbeat from each session was about half of all store writes. A peer is dimmed only after 2 minutes, so the heartbeat stays well inside that. A ticket is named across sessions by the absolute todo folder path, the file name and the stored item key (`ticketId`), never by the folder-qualified display key, which differs by session. The record is written when the holdings or the name change. Work in hand (`tickets`, `agentTickets`) counts on any box but done, and a planned claim only while the box is `[~]` or `[>]`: `holdings` and `buildView` apply the same rule. `peerHolds` marks a claim `isPlanned` only when a planned list alone names it; `buildView` shows a held claim in In progress (as `heldFrom`, like a local agent's), so every board places the ticket as its owner's does, and only a live agent or the orchestrator here hides it, not an agent that finished. `peerStep` keeps the latest `peerHeld` at every read and redraws only when the claims, names, kind or silent state change; keeping it only on a change held the first `seenAt`, and every peer read as silent after 2 minutes (fixed in 0.9.18). The engine gives the mod no end event, so a session that ended is known only by its record going silent: after `PEER_DIM_MS` (2 minutes) its claims still count but are drawn dimmed, and after `PEER_IGNORE_MS` (24 hours) the record is ignored. A read of the peers that fails for any one peer changes nothing in that pass, as a failed read of the session list does: a peer is never taken to hold nothing because its record did not read. A session list that does not name this session (its note was lost in a write race) is noted again at once by the next peer step, so peers see this session within seconds, not after the next 10-minute note.
+The main conversation claims a ticket when:
 
-Planned claims: the `tool.call` handler records, as planned (`plannedTickets`, by `ticketId`), the tickets a main-conversation Edit or Write of a todo file set to `[>]` (`newlyQueued`), and `queueStopped` records those the mod queues. Hand moves and helper edits do not. The set is stored as `planned:<session id>` and pruned on each todo read (`prunePlanned`) to the tickets whose box is `[~]` or `[>]`.
+- its Edit or Write of a todo file, or a Bash command that names `.claude_todo`, moves the box to `[~]`;
+- its `report_progress` names it; or
+- the user sends it with the Send button.
 
-Every 5 seconds a session reads the session list (`sessions-recent`) and the `presence:<id>` of each other session in it. A record counts when it has the exact shape (lists and strings capped, malformed records ignored), names the session of its own key, has the same root and a `seenAt` within `PEER_IGNORE_MS`. A ticket this session itself holds is never counted as a peer's. `buildView` marks each other ticket as `peer` (`{ name?, isPlanned?, silentSince? }`); an in-progress ticket stays in In progress, a queued one in Queued (`isPlanned`); `ticketSvg` draws the yellow "Peer owned" pill on a row of its own above the buttons (at half opacity when `silentSince` is set), its text "Peer owned: " and `peerTip` ("<name> owns this" or "<name> plans to work this", plus " (inactive since HH:MM)" when silent), cut to the card's width. The pill is drawn at any width and button count, and the card stays a plain image, the same width as the others (an interactive card is drawn in another frame and sized apart). The board keeps its Send button, which sends `peerSendPrompt` instead of `ticketPrompt`: Claude asks the owner with SendMessage first, or, for an unnamed owner, every other session through ListAgents with the repo root, and does not claim the ticket at the press.
+The status button claims only a ticket already `[~]`, because a claim on a ticket never seen in progress would never end. An agent's edit or report never claims for the main conversation. The board is scanned just before the call, so an earlier change is not counted as the call's.
 
-Notes: `SESSION_NAME_NOTE` asks Claude once per load for the session name when it has none (none reported, none recovered from its own presence record), the session holds a ticket or a peer is on its root, and the rules line that asks for the name was never given (a session that started before 0.9.16). `plannedLine` (a planned claim the mod recorded: from an Edit or Write of the main conversation, the mod's own requeue, or an approved main-conversation `move_ticket` to queued) and `peerClaimedLine` (a ticket this session claims that a peer claims too, found in `peerStep`) queue in `pendingClaimed` and are told once with the next tool result or prompt. `report_progress` `release` (main conversation only) calls `releaseTickets`, which drops the orchestrator and planned claims on the tickets named, matched as `items` are. A ref (in `release` or `items`) that matches no open ticket is named in the reply ("Not released, no open ticket matches: ..." or "Not claimed, ..."), never answered with "Noted.". The name is the `session` field that the main conversation sends with `report_progress` (the rules ask for it once): a trailing " [ref]", control characters and markup are cut, at most 60 characters, the last one wins. Limits: a session that is not in the 20-session list, or whose record is older than 24 hours, is not seen; with no absolute repo root (outside git, no real folder path) a session writes and reads nothing; a dead session's `presence` key is not cleared with its other keys, it only goes stale.
+A claim ends when the ticket is done or gone; when its box returns to `[ ]` or `[>]` after being seen in progress; or when `move_ticket` moves it to open or queued while the box is already there. Claims are stored per session.
+
+The Orchestrator card shows Running between `prompt.submit` and `turn.complete`, and its O tag blinks only then. Its headline is the last `title` from the main conversation (agents' titles are ignored), stored per session and cleared when it owns no ticket. Without one, it shows the first claimed ticket plus "and N more".
+
+## Found-issues rule
+
+`found-issues.ts` saves the ticket keys at each user prompt. At the end of a turn that ended with an answer, it looks for new tickets that are not done. It then submits a prompt that names them, at most twice per user prompt.
+
+A `turn.complete` hook cannot continue its turn, so the nudge is a separate prompt. A prompt that starts with the nudge's prefix takes no new snapshot.
+
+It skips tickets with `(blocked:`, `(arch:` or `(noted:`, in-progress tickets with `agent ... due`, all tickets after a prompt that asks to add, plan or order tickets, and tickets the mod numbered during the turn (matched by text).
+
+The snapshot is a fresh scan started after the prompt and awaited only at turn end. A ticket written before that scan ends counts as old. A prompt queued during a turn takes its snapshot when that turn ends.
+
+The nudge quotes labels and paths as JSON text and ends with a line that marks them as data.
+
+## Peer sessions
+
+### Presence record
+
+The store is shared, so sessions on one repo see each other through it. Each writes `presence:<session id>`:
+
+`{ v: 1, sessionId, name?, root, tickets, agentTickets, planned, seenAt }`
+
+| Field | Holds |
+| --- | --- |
+| `root` | The main checkout's root, so worktrees of one repo match |
+| `tickets` | Tickets the main conversation holds |
+| `agentTickets` | Tickets its live agents hold |
+| `planned` | Tickets the main conversation queued; absent in old records and read as empty |
+| `seenAt` | Time of the write |
+
+A session writes at once when holdings or name change, and otherwise every 30 seconds (`PRESENCE_EVERY_MS`). Each write rewrites the whole store, so the heartbeat is kept slow, well inside the 2 minutes before a peer is dimmed.
+
+A ticket is named across sessions by absolute todo folder path, file name and stored key (`ticketId`), never by the display key, which differs by session.
+
+### Reading peers
+
+Every 5 seconds a session reads `sessions-recent` and each other session's record, at most 50 peers. A record counts when it has the exact shape, names the session of its own key, has the same root and is under 24 hours old. A `seenAt` in the future counts as now.
+
+If any one record fails to read, the pass changes nothing: a peer is never taken to hold nothing because of a failed read. If the list does not name this session, the next peer step notes it again at once.
+
+The engine gives no end event, so an ended session is known only by its silence. `peerStep` keeps the latest `peerHeld` on every read, so silence is judged on the newest time, and redraws only when claims, names, kind or silent state change.
+
+### Showing peer claims
+
+Held work counts on any box but done; a planned claim only while the box is `[~]` or `[>]`. `holdings` and `buildView` use the same rule. A ticket this session holds is never a peer's.
+
+`buildView` places a held peer ticket in In progress (`heldFrom`), as for a local agent, so every board places it alike. A planned one stays in Queued (`isPlanned`). `ticketSvg` draws the tag, at half opacity when the peer is silent.
+
+The tag is drawn at any width and button count, and the card stays a plain image, the same size as the others. Its Send button sends `peerSendPrompt` and claims nothing at the press.
+
+### Planned claims and notes
+
+`tool.call` records as planned the tickets that a main-conversation Edit or Write set to `[>]` (`newlyQueued`), and `queueStopped` records those the mod queues. Hand moves and agent edits do not. The set is stored as `planned:<session id>` and pruned on each read to boxes `[~]` or `[>]`.
+
+`plannedLine` and `peerClaimedLine` queue notes that are told once. `report_progress` `release` calls `releaseTickets`. A reference that matches no open ticket is named in the reply, never answered with "Noted.".
+
+The session name is the `session` field of `report_progress`. A trailing bracketed ref, control characters and markup are cut, at most 60 characters; the last one wins.
+
+`SESSION_NAME_NOTE` asks once per load when a session has no name, holds a ticket or has a peer, and was never given the rule that asks for it. A session with no absolute repo root writes and reads nothing.
 
 ## Categories
 
-Haiku sorts open items into at most five categories, kept in `.claude_todo/categories.json`. On start it sorts unsorted items, 60 per call and up to 300. After that it sorts new items at most every 30 seconds.
+Haiku sorts open tickets into at most five groups, saved in `.claude_todo/categories.json`. At start it sorts unsorted tickets, 60 per call and up to 300. After that it sorts new ones at most every 30 seconds. A reply that does not parse makes later calls smaller (`sort-queue.ts`).
 
-**Recategorize** sends every open ticket to the same sorting prompt, ignoring the current groups. Each new group is matched to the old group it shares the most tickets with. The new groups are written only when the number of groups differs, or when at least a quarter of the open tickets would land in a group that does not match their old one. Otherwise the old groups stay, and a note shows next to the button for 4 seconds: "The current categories are correct", or "Could not recategorize: <reason>" on a failure. A press while a request runs is ignored.
+Names are cut to 40 characters, and "Uncategorized" is never offered as a name. The file is written to a temporary name and moved into place. A sort or refresh that fails 3 times in a row shows one toast.
+
+**Recategorize** sends all open tickets to the same prompt, ignoring current groups. Each new group is matched to the old one with the most shared tickets. The new set is written only if the number of groups differs, or at least a quarter of tickets change group.
+
+Otherwise a note shows for 4 seconds: "The current categories are correct", or "Could not recategorize: <reason>". A press while a sort runs says "A sort is running, try again in a moment".
 
 ## Search
 
-The search box keeps the open, queued and in-progress tickets whose text holds every word of the query, without regard to case (`searchTodo` in `view-model.ts`). It does not read the archive. Done tickets leave the board, so **Show completed** is the way to the archive.
+`searchTodo` in `view-model.ts` keeps open, queued and in-progress tickets that hold every word of the query, ignoring case. It does not read the archive.
 
 ## Secrets
 
-Text that looks like it holds a secret is replaced with "(hidden)" before it is drawn or stored (`secrets.ts`). The surfaces are the Orchestrator summaries and details, an agent's current command and description, the stored brief of an agent's prompt, the Orchestrator title, and rows read back from an older store. A hidden line keeps the ticket IDs it names, so linking still works: at most 16 distinct IDs, each once, and not an ID that is the line's only secret value. The patterns also cover names with a hyphen or space, glued or camelCase long options, `redis-cli` `AUTH` and `config set requirepass|masterauth`, `--proxy-user` and `--cert` values with a password, the `X-Amz-Signature`, `X-Amz-Security-Token` and `X-Goog-Signature` query values, the `x-functions-key` header, and token shapes (`dckr_pat_`, `ya29.`, `1//0`, Mailgun `key-`, Twilio `SK` plus 32 hex digits). The word `maxtoken` is a known false positive. The patterns are long options with a secret word, the short options of listed tools, assignments to names with a secret word, and the PowerShell forms. The rule works on the form of the text only. A secret with none of these forms is not hidden.
+`secrets.ts` replaces text that looks like a secret with "(hidden)" before it is drawn or stored. It covers Orchestrator summaries and details, agent commands and descriptions, the stored brief, the headline, and rows read from an older store.
+
+The [data and privacy page](data-and-privacy.md#what-the-mod-hides) lists the patterns. A hidden line keeps at most 16 distinct ticket IDs, so linking still works. The check works on the form of the text only.
 
 ## Text safety
 
-Text from outside the mod is made safe before it is drawn or sent. Toasts hide bidirectional, zero-width and tag characters. The send, status and peer prompts, the `move_ticket` question and the names in notes (`note-quotes.ts`) show hidden characters (C1 controls, bidirectional, tag and zero-width) as `\uXXXX` escapes, and session names drop format characters. Wrapped card text counts a wide character as twice the width.
+Toasts hide bidirectional, zero-width and tag characters. The send, status and peer prompts, the `move_ticket` question and names in notes (`note-quotes.ts`) show hidden characters (C1 controls, bidirectional, tag, zero-width) as `\uXXXX`. Session names drop format characters. Wrapped card text counts a wide character as two.
 
 `report_progress` takes `done` and `total` as numbers or numeric text, and caps `total` at 10,000 (`PROGRESS_MAX`). A title is checked for secrets before the 80-character cut. A tool description is cut to 300 characters.
 
 ## Ticket buttons
 
-`⋙` and `?` send a prompt to Claude. Every ticket has `?`. Open and queued tickets have `⋙` until it is pressed once. The manual moves (`≡` queued, `◐` in progress, `✓` done, `↪` back one column: in progress to queued, queued to open) rewrite one checkbox. `✕` writes the done box and, in the same write, adds `(closed by the user YYYY-MM-DD: no further action needed)` with the local date to the end of the line (an HTML item: before its `</li>`); `ticket-close.ts` makes the note. The buttons are `plain` Buttons, the glyph with no native frame, each centered on a rounded background, all of one size, about 26 by 22 px on screen with radius 5. The card's own image draws the backgrounds (`withButtonRow` in `ticket-button-row.ts`), and each button sits on its background in a slot sized in whole percent of the card, so the two stay together at whatever scale the desktop draws the card. The buttons add no image: from 1.1.8 to 1.1.11 each background, hover background and tip was an image, and a large board left the desktop pane blank with no error in any log, while 1.1.7, with one image per card, drew. Pointing at a button shows the desktop's own hover highlight and a bold glyph. The tip is text on a dark label (`TIP_FILL`, `TIP_TEXT`), whole, `TIP_ROWS` rows above the buttons at the card's right edge, over the card's text like a tooltip. A card shown in progress only because an agent works on it has no `↪`: its box is still open or queued. Each move is queued as a note that goes to Claude with its next tool result or your next message. To change a move, Claude calls `move_ticket`, which asks you and writes only on a yes.
+`⋙` and `?` send a prompt. Manual moves rewrite one checkbox. `✕` writes the done box and the close note in one write; for an HTML item the note goes before `</li>` (`ticket-close.ts`). A card shown in progress only because of an agent has no `↪`.
+
+Each manual move is queued as a note for Claude. To change one, Claude calls `move_ticket`, which asks the user and writes only on a yes. If the dialog cannot be shown, Claude is told the user has not decided.
+
+### Button drawing
+
+The buttons are `plain` Buttons, each centered on a rounded background about 26 by 22 px with radius 5. The card's own image draws the backgrounds (`withButtonRow` in `ticket-button-row.ts`). Each button sits in a slot sized in whole percent of the card, so both stay together at any scale.
+
+Buttons must add no image: many images on one pane leave the desktop pane blank with no error. Hover shows the desktop's highlight and a bold glyph. The tip is text on a dark label (`TIP_FILL`, `TIP_TEXT`), `TIP_ROWS` rows above the buttons at the right edge.
 
 ## Queued tickets
 
-`- [>]` is queued: work that is close but not imminent, planned within about the next 3 to 5 tickets or second priority. `- [~]` is in progress: work running now and work that starts next; `- [ ]` is open, the backlog. The board shows it in the Queued column, between In progress and Open; an agent on it moves it to In progress, as for an open ticket. Where tickets of all states share one list (a category group, the list view), queued sorts after in progress and before open. Within a board column, tickets an agent works on come first, then by category in the order the categories were made, then in file order (`ticketColumns` in `view-model.ts`). **Rank by recency** orders each column by ticket ID value instead, highest first (`itemIdValue`, from `ticketValue` in `ticket-ids.ts`): IDs are given in sequence, so a higher value is a newer ticket. A ticket with no ID comes last, in file order. The choice lasts for the session. When one ticket is in two files, in progress wins over queued, queued over open, and open over done.
+Queued sorts between in progress and open. Within a board column, tickets with agents come first, then by group in creation order, then file order (`ticketColumns`). **Rank by recency** orders by ID value, highest first (`itemIdValue`, `ticketValue`), with ID-less tickets last; the choice lasts for the session. When one ticket is in two files, in progress wins over queued, then open, then done.
 
-Two hooks make Claude use the column. In `tool.call`, an Edit or Write of a todo file by the main conversation that takes a ticket from `[~]` to `[ ]` (`stoppedKeys` in `stop-queue.ts`) has its box set to `[>]` under the writer lock, and the tool result carries a note. In `turn.step`, the main conversation's text (up to 20,000 characters a step) is read for ticket IDs in a sentence with a word that puts work off (`deferredIds` in `deferred-tickets.ts`); each open ticket it names gets a note once a session. The note only asks: a reply never moves a ticket.
+Two hooks make Claude use the column. An Edit or Write by the main conversation that takes a ticket from `[~]` to `[ ]` (`stoppedKeys` in `stop-queue.ts`) has its box set to `[>]` under the write lock. The tool result says so. If the mod cannot queue it, Claude is told.
+
+`turn.step` reads up to 20,000 characters of the main conversation's text per step for ticket IDs in sentences that put work off (`deferredIds`). Each open ticket named gets one note per session. A reply never moves a ticket.
 
 ## The top graph
 
-The top card plots three series over the last 30 minutes: the live agent count, recorded each time it changes; all tokens since the last compaction, recorded at each model request; and tokens per minute, worked out from the token series. A request is counted once, at its own step, for the main conversation and for every agent. Within one 30 s step (`QUANT_MS`), a request that follows a rise moves that point up instead of adding one, so the rises in a step still sum to its tokens. Tokens per minute at each step is the sum of the rises in the minute before it (`RATE_MS`, 60 s); a count read back after a load is a seed and counts as no usage. A compaction adds a marker and a point at zero, and the token line breaks there. The series are stored per session (`series:<session id>`, at most 2000 points each), so a reload keeps them. A clock that once read far ahead is corrected: later points are re-timed to the clock, and a smaller step back puts the new point at the last point's time.
+### Series
 
-The agent line has the left axis. The token lines share the right side: the green column labels all tokens since compact, and the blue column, `RATE_GAP` (14 px) after it, labels tokens per minute. The rate has its own scale, fitted to its own peak, on the same 4 gridlines as the token scale. Before 0.9.5 the rate scale was the token scale divided by 10, and the rate line drew flat along the bottom once the count reached hundreds of millions. Each scale is drawn in its line's color. The left margin mirrors the right one: the axis titles sit the same distance from their card edges, and the agent numbers sit `RIGHT_DX` (16 px) left of the plot as the green numbers sit right of it. Each axis grows only when a value would leave it, to the next step (agents 4, 6, 8, 12, 16, 24, 32 and so on; tokens 150k, 300k, 600k, 900k, 1.5M, 3M and so on, with 4 grid intervals, in k, M and B), and shrinks, to the step that holds the peak, as soon as every visible value is below half. The token axis holds the count only from the last compaction in view on (`sinceCompact` in `series.ts`). The rate axis holds the rate over the whole window: the rate does not reset at a compaction. A count segment from before that compaction that passes the top is drawn clipped at the top. It gets a zigzag break mark over the top line at its start (`clipMark` in `hero-card.ts`, at most 24 px wide) and its peak, rounded to 3 digits, in the row under the Compacted label (`clipLabelBox`). A peak label that would come within `COMPACT_CLEAR` (4 px) of a peak label drawn before it is left out, and its zigzag stays. The end labels keep clear of that peak label and of the zigzag. The token axis shows "0" at its bottom. Token reports redraw the card at most every 5 s (`CLOCK_MS`), and an idle redraw every 30 s scrolls the time axis. X positions snap to 30 s, so redraws in between send the same markup.
+The card plots the last 30 minutes of: live agent count, recorded on change; tokens since compaction, recorded per model request; and tokens per minute, derived from the token series.
 
-The mod's version (a version such as `v1.1.14`) is drawn small in the card's lower right corner. `session.start` reads it from `.claude-plugin/plugin.json` under `$.plugin.root` (`manifestVersion` in `plugin-version.ts`), so each load shows the revision that runs; a manifest that cannot be read shows none.
+Within one 30-second step (`QUANT_MS`), a request after a rise moves that point up, so rises still sum to the tokens used. The rate is the sum of rises in the minute before (`RATE_MS`). A count read back after a load is a seed and counts as no usage.
 
-Each line ends in a dot. Ends less than 8 px apart (`MERGE_PX`), which includes equal values, are drawn as one larger dot split in wedges, one per line (`card-end-dots.ts`). Each end value is a label with a halo. `card-end-labels.ts` places the labels so that they keep clear of the traces, the dots, each other and the Compacted label. A label starts in its home column, just left of the dots, and may move left by up to 3 columns of 24 px. If no place there is clear, the search runs again over the whole plot width to its left edge, and a far place wins only over a place on a trace. The labels keep the vertical order of their dots, unless that would put one on a trace. The search is greedy first, top label first and bottom label first, then a bounded branch-and-bound that stops after 100,000 tries (`JOINT_TRIES`), so one draw takes tens of milliseconds in every state (it took up to 5 s before the bound). A label more than 24 px (`LEADER_PX`) from its dot gets a leader line. The placer avoids a leader through another label, and leaders are drawn under the Compacted label and the label halos. Agents are yellow (`#FACC15`, `#CA8A04` in the light theme), tokens lime (`#A3E635`, `#65A30D`) and tokens per minute blue (`#60A5FA`, `#2563EB`). The axis numbers use the card's text color. The totals line reads "total session tokens", then the agents finished, and drops words when the card is narrow. The key sits in the top row after the totals; on a narrow card it moves to its own row.
+A compaction adds a marker and a zero point, and the line breaks there. Series are stored per session, at most 2000 points each. If the clock once read far ahead, later points are re-timed; after a smaller step back, a new point takes the last point's time.
 
-When a ticket leaves the list view, a space of the same height takes its place, so the rows below keep their position. Only the list view holds spaces for rows that left. The spaces clear at the next press that changes the board (a filter, a view switch, a search), or after 60 s, and at most 10 are kept. The controls that change nothing on the board (Stop, the Orchestrator pages, Limit UI shift, Show finished agents, Show completed) keep them (`pressKeepsSpaces` in `ticket-spaces.ts`). A ticket button does not: a press that keeps spaces is an off-list key. The board keeps no spaces: when a ticket leaves a column, the tickets below it close up at once (from 0.7.1 to 0.9.25 the board held the space too). The desktop draws an image with nothing in it, or with no alt text, at no size, so the pane never gets such a card: a test draws every view (stacked, side by side, after tickets left, with the agents' room held) and checks that each card draws an element and carries alt text.
+### Axes
+
+Agents use the left axis. Both token lines share the right side: the green column, then the blue one `RATE_GAP` (14 px) further out. The rate has its own scale on the same 4 gridlines, so it does not go flat when the total is large.
+
+An axis grows only when a value would leave it, to the next step (agents 4, 6, 8, 12, 16, 24, 32; tokens 150k, 300k, 600k, 900k, 1.5M, 3M). It shrinks once every visible value is below half. The token axis fits the count since the last compaction in view (`sinceCompact`); the rate axis fits the whole window.
+
+An older segment that passes the top is clipped. It gets a zigzag (`clipMark`, at most 24 px wide) and its peak, rounded to 3 digits, under the Compacted label. A peak label within 4 px (`COMPACT_CLEAR`) of an earlier one is left out, and its zigzag stays.
+
+The left margin mirrors the right: agent numbers sit `RIGHT_DX` (16 px) left of the plot. The margin measures each number by glyph (`labelPx`), so the Tokens title stays clear. The token axis shows "0" at the bottom.
+
+### Dots and labels
+
+Ends less than 8 px apart (`MERGE_PX`) become one larger dot split in wedges. `card-end-labels.ts` places each value label clear of the lines, dots, other labels and the Compacted label.
+
+A label starts just left of the dots and may move left up to 3 columns of 24 px. If none is clear, the whole plot width is searched, and a far place wins only over a place on a line. Labels keep the vertical order of their dots unless that puts one on a line.
+
+The search is greedy, then a bounded branch-and-bound that stops after 100,000 tries (`JOINT_TRIES`), to keep draw time in tens of milliseconds. A label more than 24 px (`LEADER_PX`) from its dot gets a leader line, which avoids other labels.
+
+Colors are yellow (`#FACC15`; light theme `#CA8A04`), lime (`#A3E635`; `#65A30D`) and blue (`#60A5FA`; `#2563EB`). On a narrow card the totals line drops words and the key moves to its own row.
+
+Token reports redraw the card at most every 5 seconds (`CLOCK_MS`). An idle redraw every 30 seconds scrolls the time axis. X positions snap to 30 seconds, so redraws in between send the same markup.
+
+The version in the corner comes from `.claude-plugin/plugin.json` under `$.plugin.root` (`manifestVersion`), read at `session.start`. If it cannot be read, none shows.
 
 ## Drawing
 
-Each card is an SVG image. Its width is the pane's width in cells times `CELL_PX` (10 px, an overestimate of the cell), clamped to 300 to 4096 px (`setWidth` in `card-stage.ts`), so the desktop scales each card down to the pane's exact width. Cards are sent with no height (a given height kept the box at the unscaled height, with a gap under each card), so a scaled card keeps its proportions. A card over 4096 px high is sent with no height too. Its markup does not change with the clock alone, so a redraw with no new data does not reload the image. Ended-agent, ticket and file cards do not change with the clock at all. Running-agent cards and the timeline do. Motion is CSS and stops under `prefers-reduced-motion`. A light palette follows the system theme. Every card takes the full pane width, from 300 to 4096 px. The board's ticket columns use the full pane width too, so tickets grow and shrink with the pane, and each ticket is as wide as its column, with its buttons on it. Tickets stacked in a column, and columns side by side, are `TICKET_GAP_PX` (10 px) apart. Each gap is a transparent margin inside the ticket's own image (`padCard` in `todo-cards.ts`): above each ticket after the first in its column, and left of each ticket after the first column. Neither the desktop's cell width nor its own spacing between cards sets it: after the desktop update of 2026-10-24 the desktop drew no gap between stacked cards, where it drew about 15 px before (0.9.21), and it drew the empty spacer cards of 0.9.22 at no size. The margin is on the left and top, so the buttons, set from the card's right and bottom edges, stay on the card; the column heading and the hover tip start past the margin. Side by side, each column is as wide as its tickets, and a ticket is drawn `columnPx` wide, the width less the 10 px gaps shared alike, so the row spans the full card width. The desktop scales the card to the pane, and the gaps scale with it, so they can draw slightly under 10 px. A column with no tickets takes the same share of the width as a whole percentage, rounded down, so it does not shrink to its heading; the column heading keeps its one-row gap above the first ticket. When three columns do not fit, the columns are drawn in rows of two: In progress and Queued on top, and Open under them at the full width. They stack, one under another, when a ticket would be under 300 px wide. The right axis margin measures each axis number by glyph (`labelPx` in `hero-card.ts`), so the Tokens title stays clear of the numbers.
+### Cards
+
+Each card is an SVG image. Its width is the pane width in cells times `CELL_PX` (10 px, an overestimate), clamped to 300 to 4096 px (`setWidth`). The desktop then scales it down to fit.
+
+Cards are sent with no height, so a scaled card keeps its proportions and leaves no gap. A card's markup does not change with the clock alone, so a redraw with no new data does not reload it. Only running-agent cards and the timeline change with time.
+
+Motion is CSS and stops under `prefers-reduced-motion`. A light palette follows the system theme.
+
+A card over the engine's 131,072-character limit becomes a short notice (`svg-limit.ts`). A list card splits before 100,000 characters, and full ticket text is capped at 400 lines.
+
+The desktop draws an image with nothing in it, or with no alt text, at no size. The pane never sends one, and a test checks every view.
+
+### Board layout
+
+Tickets and columns are 10 px apart (`TICKET_GAP_PX`). Each gap is a transparent margin inside the ticket's own image (`padCard`), above and to the left (so the buttons, placed from the right and bottom edges, stay on the card), because the desktop's own spacing cannot be relied on. Gaps scale with the card and can draw slightly under 10 px.
+
+Columns share the full width. An empty column keeps its share, rounded down to a whole percentage. When three columns do not fit, In progress and Queued sit side by side with Open below. Below 300 px per ticket, all three stack.
+
+### Spaces
+
+When a ticket leaves the list view, a space of the same height keeps the rows below in place. The board keeps no spaces. A press that changes the board (filter, view switch, search) clears them, as does 60 seconds; at most 10 are kept.
+
+Stop, Orchestrator paging, Limit UI shift, Show finished agents and Show completed keep them (`pressKeepsSpaces`). A ticket button does not.
 
 ## Limits of the mod API
 
 - An SVG card takes no click, so buttons sit over its bottom row.
 - Elements sit in text cells, so button positions are approximate.
 - A card cannot scroll inside the pane, so the Orchestrator history uses paging buttons.
-- On the desktop app the pane keeps its scroll offset in rows when content above the window changes, so the content you read moves. A mod with a `ui.scroll` hook does get the reader's own moves (offset, step, window and tree rows), but it cannot hold the reader's place: `$.ui.scroll` to a key moves the desktop pane without raising `ui.scroll`, so a mod cannot measure an element's row without scrolling to it, and an `Svg` key is no scroll target at all (0.9.14 tried a scroll lock on this and was withdrawn: its measures scrolled the pane in a loop). Scroll anchoring has to come from the desktop app. The mod holds heights instead (`agent-room.ts`): empty gray cards keep the agent area at its tallest height while three agent cards or fewer show, always with one trailing empty card so the count of row gaps does not change (`ROOM_SLOTS`), and the timeline is drawn with no agents, and the Orchestrator card is always as tall as a page of five entries with detail lines, drawn empty before the first call. The hold is off by default; the **Limit UI shift** button at the Orchestrator heading turns it on for the session (`S.isRoomHeld` in `state.ts`, `orchestratorSvg(entries, isHeld)`), and is drawn `primary` (filled) while on. Off, the pane draws as before the hold.
+- The desktop pane keeps its scroll offset in rows, so content above the window that changes moves what you read.
+
+A `ui.scroll` hook reports the reader's moves, but cannot hold the reader's place. `$.ui.scroll` to a key moves the pane without raising `ui.scroll`, so a mod cannot measure a row without scrolling to it, and an `Svg` key is no scroll target. Scroll anchoring has to come from the desktop app.
+
+The mod holds heights instead (`agent-room.ts`). Gray cards keep the agent area tall while three or fewer agent cards show, with one extra trailing card so the number of row gaps stays the same (`ROOM_SLOTS`). The Orchestrator card is drawn at the height of five entries.
+
+The hold is off by default. **Limit UI shift** turns it on for the session (`S.isRoomHeld`, `orchestratorSvg(entries, isHeld)`).

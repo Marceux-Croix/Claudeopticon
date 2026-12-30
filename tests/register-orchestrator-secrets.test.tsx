@@ -1,11 +1,11 @@
 // Engine cases through the fake engine, split from register.test.tsx so no test file passes the runner limit.
-// One responsibility, the end-to-end cases of the block named by the comment below.
+// One responsibility: the end-to-end cases named by the comment below.
 
 import { expect, mock, test } from 'claude-code/testing'
 
 // Hook cases on the orchestrator fakes: a hidden secret through the hooks, and a ticket card that keeps its key.
 {
-// Batch F : secrets, SVG validity, code-point cuts, graph labels, counts, keys, link cost.
+// Secrets, SVG validity, code-point cuts, graph labels, counts, keys, link cost.
 
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 

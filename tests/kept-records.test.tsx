@@ -131,8 +131,8 @@ const MIN = 60_000
 /**
  * Property: a live session in the newest part of the list is never dropped, whether or not
  * it has a time. The list holds each time itself, so one write stores both, and two notes that race
- * can lose an entry but never leave one without its time. Ported from the V77-B (a race
- * between the two keys) and V77-C (a failed second write), which leave a session listed with no time.
+ * can lose an entry but never leave one without its time. Covers a race
+ * between the two keys and a failed second write, which leave a session listed with no time.
  * Three states: a session with no time at the newest end (behind valid entries), one at the limit
  * of the newest part (the oldest of the last KEPT_SESSIONS), and (excluded) one with no time past
  * the newest part, which falls off as before.
@@ -141,7 +141,7 @@ test('a session with no time in the newest part of the list is kept and given a 
   const t0 = 1000 * MIN
   const others = (n: number) => Array.from({ length: n }, (_, i) => `s${i}`)
   const seen = (ids: readonly string[], at: number) => Object.fromEntries(ids.map(id => [id, at]))
-  // V77-B and V77-C leave C in the old list with no time, at its newest end.
+  // The race and the failed write leave C in the old list with no time, at its newest end.
   const ids = others(200)
   let list: unknown = [...ids, 'C']
   let next = nextSessions(list, seen(ids, t0), 's0', t0 + 1)
@@ -188,7 +188,7 @@ test('one write holds the times: a race that loses an entry drops nothing, and t
   expect(isOldSessionList(['x', ['y', 1]])).toBe(true)
 })
 
-test('200 live sessions noting one at a time for 24 hours drop nobody (V77-A)', () => {
+test('200 live sessions noting one at a time for 24 hours drop nobody', { timeoutMs: 60_000 }, () => {
   let list: unknown = []
   const dropped: string[] = []
   const step = SESSION_TOUCH_MS / 200
@@ -251,7 +251,7 @@ test('the stored brief hides an old secret behind a valid head, at the cut, and 
   expect([clean.doing, clean.description, clean.brief]).toEqual(['Bash: npm test', 'Old work', 'old work'])
 })
 
-// ---------------------------------------------------------------- (I4)
+// ---------------------------------------------------------------- 
 
 /**
  * Property: the agents new in a refresh take places before a cut row returns. Three states:
@@ -298,7 +298,7 @@ test('liveSessionIds names the sessions whose note is inside SESSION_LIVE_MS', (
   expect(liveSessionIds(undefined, now).size).toBe(0)
 })
 
-// ---------------------------------------------------------------- (J4)
+// ---------------------------------------------------------------- 
 
 /** Property: a row stored by an older version shows no secret in its step, claims or name once loaded. */
 test('a stored step, claim or name with a secret is hidden on load, in three states', () => {
@@ -316,7 +316,7 @@ test('a stored step, claim or name with a secret is hidden on load, in three sta
   expect(JSON.stringify([clean, secret, edge])).not.toMatch(/hunter2/i)
 })
 
-// ---------------------------------------------------------------- (J4)
+// ---------------------------------------------------------------- 
 
 /** Property: an ended listed agent older than every kept cut ID is treated as cut; a newer or live one never is. */
 test('forgottenCut marks only ended agents listed before the first cut ID, in three states', () => {
@@ -336,7 +336,7 @@ test('forgottenCut marks only ended agents listed before the first cut ID, in th
   expect(forgottenCut(listed, id => id === 'k').has('n')).toBe(false)
 })
 
-// ---------------------------------------------------------------- (J4)
+// ---------------------------------------------------------------- 
 
 /** Property: a dropped session's keys are cleared only by a note SESSION_DROP_CONFIRM_MS after it was found, which still finds it not live. */
 test('nextDropping clears a session only on a second step that still finds it not live, in three states', () => {

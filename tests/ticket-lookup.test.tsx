@@ -92,7 +92,7 @@ test('the tag fallback needs the # form or a whole-ID reference: a bare word goe
 test('a bare short ID word in a description is text: "Update the T2 dashboard" goes to the text match', () => {
   const list: TodoFile[] = [{ name: 'A.md', folder: '/r/.claude_todo', mtimeMs: 0, items: parseTodo('- [ ] #T0004 Update the dashboard\n- [ ] #T0009 Fix the decoder #h264\n- [ ] #T2 Old') }]
   const ids = (ref: string) => findTickets(list, ref).map(one => one.item.id)
-  // The P109 state.
+  // A bare short ID word is text.
   expect(ids('Update the T2 dashboard')).toEqual(['T0004'])
   // At the limits of the reference: the bare short word first, and last.
   expect(ids('T2 update the dashboard')).toEqual(['T0004'])

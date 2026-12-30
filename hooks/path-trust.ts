@@ -64,7 +64,7 @@ export async function trustProblem($: EngineInterface, path: string): Promise<st
     return 'outside this repo'
   }
   const parts = path.split('/')
-  // A `..` is refused by its text (M43). It is defense in depth: the engine folds a `..`
+  // A `..` is refused by its text. It is defense in depth: the engine folds a `..`
   // before the disk sees it, so the real path differs from the text and the check below refuses it
   // too. This one holds if a real path ever comes back unfolded.
   if (!(path.startsWith('/') || /^[A-Za-z]:\//.test(path)) || parts.includes('..') || parts.filter(part => part !== '').pop() !== DIR) {
@@ -83,7 +83,7 @@ export async function trustProblem($: EngineInterface, path: string): Promise<st
   }
   const [nReal, nRoot] = [normPath(real).normalize('NFC'), normPath(root).normalize('NFC')]
 
-  // The global checks (M02): discovery drops a folder whose real path was global at
+  // The global checks: discovery drops a folder whose real path was global at
   // load, and loadGlobals adds the real path of a linked global folder, so the `isGlobalTodo` test below
   // is defense in depth for those. A folder can still reach here global: a symlink at `~/.claude`, HOME,
   // CLAUDE_CONFIG_DIR or `~/.claude/.claude_todo` made after the load, which the loop over

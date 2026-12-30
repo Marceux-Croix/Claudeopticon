@@ -1,6 +1,6 @@
 // Claim times of the ID claim folders: the engine lists a directory with mtimeMs 0, so each claim's time
 // comes from fs.stat, in the session's own folder and in the repo's other folder alike. Two folders, as the
-// fake repo of register-j2-claim-folders.test.tsx.
+// fake repo of register-claim-folders.test.tsx.
 
 import { expect, test } from 'claude-code/testing'
 

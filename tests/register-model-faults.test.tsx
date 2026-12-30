@@ -1,5 +1,5 @@
 // Engine cases through the fake engine, split from register.test.tsx so no test file passes the runner limit.
-// One responsibility, the end-to-end cases of the block named by the comment below.
+// One responsibility: the end-to-end cases named by the comment below.
 
 import { expect, mock, test } from 'claude-code/testing'
 
@@ -7,7 +7,7 @@ declare const setTimeout: (fn: (...a: never[]) => void, ms?: number) => unknown
 
 // Hook cases on a fake model: a damaged category book, Recategorize faults and the sort retry limits.
 {
-// batch D: categories book.
+// Categories book.
 
 const PANE = { component: 'Pane', requestId: 'claudeopticon', props: { title: 'Claudeopticon', isFocused: false, bodyColumns: 60, placement: 'dock' } } as never as { component: 'Pane'; requestId: string; props: never }
 
@@ -213,7 +213,7 @@ test('a damaged file whose copy cannot be written is left alone and nothing is s
   const damaged = '{"categories": ['
   const files: Record<string, string> = { [TODO]: TWO_OPEN, [BOOK]: damaged }
   controlled(files, `${BOOK}.bak`, '', { failReads: () => false, failWrites: () => true })
-  // Not listed, so the copy is tried at categories.json.bak (an existing backup is never written over, G1) and that write fails.
+  // Not listed, so the copy is tried at categories.json.bak (an existing backup is never written over) and that write fails.
   Object.defineProperty(files, `${BOOK}.bak`, { enumerable: false })
   const { writes } = repoWith(on, files, { hasNearest: true, listed: ['.claude_todo/TODO.md'] })
   const prompts = fakeModel(on, assignAll('Fresh'))
@@ -316,7 +316,7 @@ test('an unreadable reply backs off, counts against no item, and a later readabl
   const readable = assignAll('Code')
   const prompts = fakeModel(on, prompt => (isReadable ? readable(prompt) : 'not json at all'))
   await open($)
-  // Changed by (I4): 200 s, not 800 s. An item that fails alone SORT_TRIES times is given up for the session (see the I4 block).
+  // Changed by 200 s, not 800 s. An item that fails alone SORT_TRIES times is given up for the session.
   for (let i = 0; i < 20; i += 1) {
     await clock.advance(10_000)
   }

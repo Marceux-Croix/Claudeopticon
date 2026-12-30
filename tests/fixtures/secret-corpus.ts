@@ -411,7 +411,7 @@ export const NEUTRAL: readonly string[] = [
   "gcloud secrets versions access latest --secret=db-pass",
 ]
 
-/** More commands with a secret: the forms the G5 corpus missed, in other spellings, and their kin. */
+/** More commands with a secret: the forms the corpus above missed, in other spellings, and their kin. */
 export const MORE_SECRET: readonly string[] = [
   "export AZURE_STORAGE_KEY=dGhpc2lzYWtleQ==",
   "export AZURE_STORAGE_CONNECTION_STRING=\"DefaultEndpointsProtocol=https;AccountName=a;AccountKey=abc123==\"",
@@ -558,7 +558,7 @@ export const MORE_PLAIN: readonly string[] = [
  *: the secret forms found missed, then the commands of the second pass
  * (secret and ordinary, none in the lists above), each with a literal value.
  */
-export const L2_SECRET: readonly string[] = [
+export const SPELLED_SECRET: readonly string[] = [
   "cat > ~/.ssh/id_rsa <<'EOF'\n-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ\n-----END OPENSSH PRIVATE KEY-----\nEOF",
   'echo "-----BEGIN RSA PRIVATE KEY-----MIIEowIBAAKCAQEA" > k.pem',
   'security add-generic-password -a bob -s svc -w Hunter2xyz',
@@ -631,7 +631,7 @@ export const L2_SECRET: readonly string[] = [
 ]
 
 /** The second pass's ordinary commands, then the plain neighbors of each new form above (a file, a variable, a prompt). */
-export const L2_PLAIN: readonly string[] = [
+export const SPELLED_PLAIN: readonly string[] = [
   "git log --author=bob --grep=password",
   "npm run test:auth",
   "pytest tests/test_password_reset.py -k token",
@@ -718,7 +718,7 @@ export const L2_PLAIN: readonly string[] = [
  *: the corpus that the second pass left with 27 of 40 missed,
  * each with a literal value.
  */
-export const J6_SECRET: readonly string[] = [
+export const VARIANT_SECRET: readonly string[] = [
   "ipmitool -I lanplus -H 10.0.0.5 -U admin -P Hunter2xyz chassis status",
   "snmpwalk -v3 -l authPriv -u bob -a SHA -A Hunter2xyz -x AES -X Hunter2xyz host",
   "snmpget -v2c -c Sup3rCommunity 10.0.0.1 sysName.0",
@@ -761,8 +761,8 @@ export const J6_SECRET: readonly string[] = [
   "qpdf --encrypt Hunter2xyz Hunter2xyz 256 -- in.pdf out.pdf",
 ]
 
-/** Verifier J6's ordinary neighbors of J6_SECRET. */
-export const J6_PLAIN: readonly string[] = [
+/** The ordinary neighbors of VARIANT_SECRET. */
+export const VARIANT_PLAIN: readonly string[] = [
   "ipmitool -I lanplus -H 10.0.0.5 -U admin -E chassis status",
   "snmpwalk -v3 -l noAuthNoPriv -u bob host",
   "rabbitmqctl list_users",
@@ -805,7 +805,7 @@ export const J6_PLAIN: readonly string[] = [
   "git commit -m \"Rotate the API key and update the token docs\"",
 ]
 
-/** The value of every L3_SECRET entry: a command shows it in clear when its form is missed. */
+/** The value of every ATTACHED_SECRET entry: a command shows it in clear when its form is missed. */
 const PW = 'Zebra9Quill'
 
 /**
@@ -813,7 +813,7 @@ const PW = 'Zebra9Quill'
  * backslash, attached short options, positional and stdin forms, and
  * forms the rule already names.
  */
-export const L3_SECRET: readonly string[] = [
+export const ATTACHED_SECRET: readonly string[] = [
   // Line continuation: the option is on the next line of one command.
   `mysql -h db -u root \\\n  -p${PW} app`,
   `docker login registry.example -u bob \\\n  -p ${PW}`,
@@ -862,7 +862,7 @@ export const L3_SECRET: readonly string[] = [
 ]
 
 /** Ordinary commands: a MAC-like IPv6 address and a bare name after `=` among them. */
-export const L3_PLAIN: readonly string[] = [
+export const ATTACHED_PLAIN: readonly string[] = [
   'git log --author=bob --since=2.weeks --oneline',
   'grep -rn "password" src/ --include=*.ts',
   'npm run test -- --coverage',
@@ -916,14 +916,14 @@ export const KEY_SECRET: readonly string[] = [
   'echo AGE-SECRET-KEY-1QYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQS > key.txt',
 ]
 
-/** The value of every M_SECRET entry: a command shows it in clear when its form is missed. */
+/** The value of every TOOL_SECRET entry: a command shows it in clear when its form is missed. */
 const MW = 'Kestrel42Moth'
 
 /**
- * Batch M: the final-v1 corpus of 40 secret commands, none in a list above (its misses were
+ *: a corpus of 40 secret commands, none in a list above (its misses were
  * expdp, yarn npmAuthToken and security unlock-keychain), Sybase isql, and the variants of each new form.
  */
-export const M_SECRET: readonly string[] = [
+export const TOOL_SECRET: readonly string[] = [
   `openssl enc -aes-256-cbc -in a.txt -out a.enc -k ${MW}`,
   `openssl pkcs12 -export -in c.pem -out c.p12 -passout pass:${MW}`,
   `openssl rsa -in k.pem -passin pass:${MW} -out k2.pem`,
@@ -981,8 +981,8 @@ export const M_SECRET: readonly string[] = [
   "restic -r /srv/r init <<< Hunter2xyz",
 ]
 
-/** Batch M: the 38 ordinary commands that were shown (its two old false positives are left out), and each new form's neighbors. */
-export const M_PLAIN: readonly string[] = [
+/** The 38 ordinary commands that were shown (its two old false positives are left out), and each new form's neighbors. */
+export const TOOL_PLAIN: readonly string[] = [
   'openssl rand -hex 16',
   "zip -r out.zip dir -x '*.pyc'",
   '7z l archive.7z',
@@ -1047,7 +1047,7 @@ export const M_PLAIN: readonly string[] = [
   "# api_key: stored in 1Password",
 ]
 
-/** The value of every N_SECRET entry that takes one. */
+/** The value of every NAMED_SECRET entry that takes one. */
 const NW = 'Plover77Finch'
 
 /**
@@ -1055,7 +1055,7 @@ const NW = 'Plover77Finch'
  * on or in camelCase, and the credential forms of curl, Redis, AWS presigned URLs, Azure Functions and
  * the token shapes of Docker Hub, Google OAuth, Mailgun and Twilio.
  */
-export const N_SECRET: readonly string[] = [
+export const NAMED_SECRET: readonly string[] = [
   `api-key = "${NW}"`,
   `{"api-key": "${NW}"}`,
   `access-key=${NW}`,
@@ -1088,8 +1088,8 @@ export const N_SECRET: readonly string[] = [
   `curl -H "x-functions-key: ${NW}" https://f.example/api/x`,
 ]
 
-/** The neighbors of N_SECRET that hold no secret: a setting about a key, prose, a word that only holds a secret word, and an option with no value. */
-export const N_PLAIN: readonly string[] = [
+/** The neighbors of NAMED_SECRET that hold no secret: a setting about a key, prose, a word that only holds a secret word, and an option with no value. */
+export const NAMED_PLAIN: readonly string[] = [
   'api-key-file=k.txt',
   'the api key: see vault',
   'train --tokenizer bpe',

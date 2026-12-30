@@ -43,7 +43,7 @@ test('the stored marks read back whole, and a damaged entry is dropped', () => {
 /** Property (case 1): with no stored record, a source whose copy the target already holds is never copied a second time. */
 test('no record: a section that is the source exactly is only emptied, one equal up to IDs is left', () => {
   const lines = ['- [ ] #T7 Tune the cache']
-  // The X014-B state: the copy is there, word for word, behind the target's own ticket.
+  // The state: the copy is there, word for word, behind the target's own ticket.
   expect(retryStep(undefined, HEADING, lines, copied('- [ ] #T7 Tune the cache'))).toBe('empty')
   // At the limit: the copy is the last section of the file, after an older section of another source, with CRLF.
   const crlf = `- [ ] #T1 x\r\n\r\n## From other/TODO.md\r\n\r\n- [ ] #T3 y\r\n\r\n## From ${HEADING}\r\n\r\n- [ ] #T0008 Tune the cache\r\n`
@@ -101,7 +101,7 @@ test('mergeMarks keeps the memory marks, adds the stored ones, and never brings 
  */
 test('a loose match in an older same-heading section is no copy: the source is copied again, never lost', () => {
   const copy = mark({ lines: ['- [ ] #T7 Run the tests', '- [ ] #T8 Ship it'], sectionsBefore: 1 })
-  // The P014 state: the user took the new copy out; the older section holds "Run the tests" under another ID.
+  // The state: the user took the new copy out; the older section holds "Run the tests" under another ID.
   expect(retryStep(copy, HEADING, copy.lines, copied('- [x] #T3 Run the tests'))).toBe('copy')
   // At the limit: the older section is the last one and holds both lines, but with other IDs.
   expect(retryStep({ ...copy, sectionsBefore: 2 }, HEADING, copy.lines, `${copied('- [ ] #T0001 old')}\n## From ${HEADING}\n\n- [ ] #T3 Run the tests\n- [ ] #T4 Ship it\n`)).toBe('copy')

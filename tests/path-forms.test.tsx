@@ -15,7 +15,7 @@ for (const path of PS_STATES) {
   })
 }
 
-// ---------------------------------------------------------------- (G1)
+// ---------------------------------------------------------------- 
 // Property: a folder named by an environment variable is read in every form the machine writes it,
 // Windows included, so the global folder it names is known.
 
@@ -35,7 +35,7 @@ test('envDirs reads POSIX, Windows and MSYS folders, with no trailing slash', ()
   expect(envDirs(undefined)).toEqual([])
 })
 
-// ---------------------------------------------------------------- (J1)
+// ---------------------------------------------------------------- 
 // Property: a path or name that differs from the disk's only by letter case is told apart from one
 // that differs in anything else, so the disk's spelling can be taken for it and nothing else can.
 

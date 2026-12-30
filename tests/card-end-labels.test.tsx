@@ -185,7 +185,7 @@ test('endLabelWidth holds the glyphs of every end label character at 12 px', () 
 // ---------------------------------------------------------------- (never on a trace)
 
 /** The 420 states (scripts/hero-fuzz-seeded.ts), drawn once per width. */
-const R5 = seededStates(420)
+const SEEDED = seededStates(420)
 
 /** The widths where the card is too narrow for a clear place in every state (the rate axis takes a second label column). */
 const CROWDED_WIDTHS = [300, 384]
@@ -199,7 +199,7 @@ for (const width of SEEDED_WIDTHS) {
     const noClear: string[] = []
     // States with a hit although a clear place exists: never allowed.
     const clearHit: string[] = []
-    for (const [name, view] of R5) {
+    for (const [name, view] of SEEDED) {
       const svg = heroSvg(view).source
       // The check (its own ink widths, sampled segments) and this suite's (hero-geometry): both must be empty.
       const found = seededCheck(svg, width).map(one => `${name}: ${one}`)
@@ -211,7 +211,7 @@ for (const width of SEEDED_WIDTHS) {
       }
     }
     setWidth(384)
-    expect(R5.length).toBe(420)
+    expect(SEEDED.length).toBe(420)
     if (crowded) {
       // (a) zero failures among the states that have a clear place; (b) every failing state has none.
       expect(clearHit).toEqual([])
@@ -227,7 +227,7 @@ for (const width of SEEDED_WIDTHS) {
 
 test('the states flagged at 300 px (s30-equal, s90-huge, s178-seeded) put the /min label off every trace', () => {
   setWidth(300)
-  const flagged = R5.filter(([name]) => ['s30-equal', 's90-huge', 's178-seeded'].includes(name))
+  const flagged = SEEDED.filter(([name]) => ['s30-equal', 's90-huge', 's178-seeded'].includes(name))
   expect(flagged.length).toBe(3)
   for (const [, view] of flagged) {
     const svg = heroSvg(view).source
@@ -304,7 +304,7 @@ test('labels keep the vertical order of their dots, in a clear plot and at its f
 test('the leaders are drawn under the Compacted text', { timeoutMs: 120_000 }, () => {
   setWidth(300)
   let leaders = 0
-  for (const [, view] of R5) {
+  for (const [, view] of SEEDED) {
     const svg = heroSvg(view).source
     const at = [...svg.matchAll(/stroke-opacity="0\.7"\/>/g)].map(m => m.index!)
     leaders += at.length

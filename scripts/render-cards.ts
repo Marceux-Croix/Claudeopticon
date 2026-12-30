@@ -8,7 +8,8 @@ import { agentSvg, orchestratorSvg, timelineSvg } from '../hooks/agent-cards.ts'
 import { setWidth } from '../hooks/card-stage.ts'
 import type { Card } from '../hooks/card-types.ts'
 import { heroSvg } from '../hooks/hero-card.ts'
-import { DONE_ACTION, QUEUE_ACTION, REOPEN_ACTION, SEND_ACTION, START_ACTION, STATUS_ACTION, UNSTART_ACTION } from '../hooks/ticket-actions.ts'
+import { CLOSE_ACTION, DONE_ACTION, QUEUE_ACTION, REOPEN_ACTION, SEND_ACTION, START_ACTION, STATUS_ACTION, UNSTART_ACTION } from '../hooks/ticket-actions.ts'
+import { withButtonRow } from '../hooks/ticket-button-row.ts'
 import { boardHead, ticketSvg } from '../hooks/todo-cards.ts'
 import { columnsThatFit, MIN_TICKET_PX, TICKET_GAP_PX as TICKET_GAP } from '../hooks/view-model.ts'
 import { agents, entries, heroView, orchestrator, openTickets, progressTickets, queuedTickets, view } from './sample.ts'
@@ -77,20 +78,6 @@ function board(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">\n<rect width="${WIDTH}" height="${height}" rx="12" fill="#07080F"/>\n${place(header, 0, 0)}\n${parts.join('\n')}\n</svg>`
 }
 
-/**
- * A live agent card with its Stop button drawn in: in the pane the button is the host's own, laid
- * over the card left of the status badge, in the room the card keeps free for it.
- */
-function withStop(card: Card, badgeLabel: string): Card {
-  const right = WIDTH - 16 - (Math.round(badgeLabel.length * 6.4 + 12) + 8)
-  const x = right - 30
-  const button = `<rect x="${x}" y="21" width="30" height="22" rx="6" fill="rgba(255,255,255,.1)"/>
-<circle cx="${x + 15}" cy="32" r="7.5" fill="rgba(255,255,255,.88)"/>
-<rect x="${x + 10.5}" y="30.75" width="9" height="2.5" fill="#07080F"/>`
-
-  return { ...card, source: card.source.replace(/<\/svg>$/, `${button}</svg>`) }
-}
-
 // ---------------------------------------------------------------- the whole pane
 
 /** The pane's own background, around the cards: the host draws it, not the mod. */
@@ -144,18 +131,20 @@ ${right}`,
   }
 }
 
-/** Ticket glyph buttons along a ticket's bottom row, right-aligned, as the pane lays them over the card. */
-function ticketButtons(card: Card, x: number, y: number, width: number, glyphs: readonly string[]): string {
-  let at = x + width - 14
-  const parts: string[] = []
-  for (const glyph of [...glyphs].reverse()) {
-    at -= 28
-    parts.push(`<rect x="${at}" y="${y + card.height - 38}" width="28" height="26" rx="6" fill="rgba(255,255,255,.1)"/>
-<text x="${at + 14}" y="${y + card.height - 20}" text-anchor="middle" font-family='${FONT}' font-size="13" fill="${INK}">${esc(glyph)}</text>`)
-    at -= 6
+/** A ticket card with its buttons, as the pane shows it: the mod's own button row, with each glyph centered on its background. */
+function withButtons(card: Card, glyphs: readonly string[]): Card {
+  const { card: drawn, row } = withButtonRow(card, glyphs.length)
+  if (row === undefined) {
+    return drawn
   }
+  const y = ((row.top + row.height / 2) * card.height) / 100 + 4.5
+  const labels = glyphs.map((glyph, i) => {
+    const x = ((row.left + i * (row.chip + row.gap) + row.chip / 2) * card.width) / 100
 
-  return parts.join('\n')
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family='${FONT}' font-size="13" fill="${INK}">${esc(glyph)}</text>`
+  })
+
+  return { ...drawn, source: drawn.source.replace(/<\/svg>$/, `${labels.join('')}</svg>`) }
 }
 
 /**
@@ -185,12 +174,12 @@ function pane(): string {
   head('Agents', '2 live, 1 finished', 'Show finished agents (1)')
   add(timelineSvg(view, agents.slice(0, 2)))
   add(agentSvg(orchestrator, view))
-  add(withStop(agentSvg(agents[0]!, view), 'Running'))
-  add(withStop(agentSvg(agents[1]!, view), 'Running'))
+  add(agentSvg(agents[0]!, view))
+  add(agentSvg(agents[1]!, view))
   head('Todo', `${view.done} of ${view.total} done, ${view.active} in progress`, `Show completed (${view.archived})`)
-  parts.push(`<rect x="${PANE_PAD}" y="${y}" width="220" height="30" rx="8" fill="none" stroke="rgba(255,255,255,.22)"/>
+  parts.push(`<rect x="${PANE_PAD}" y="${y}" width="300" height="30" rx="8" fill="none" stroke="rgba(255,255,255,.22)"/>
 <text x="${PANE_PAD + 12}" y="${y + 20}" font-family='${FONT}' font-size="13.5" fill="${DIM}">Search open, queued and in-progress items</text>`)
-  parts.push(buttonRow(PANE_PAD + 228, y, ['Search', 'Show as list', 'Recategorize']).svg)
+  parts.push(buttonRow(PANE_PAD + 308, y, ['Search', 'Show as list', 'Recategorize']).svg)
   y += 30 + GAP
   parts.push(`<text x="${PANE_PAD}" y="${y + 20}" font-family='${FONT}' font-size="13.5" fill="${DIM}">Categories</text>`)
   parts.push(buttonRow(PANE_PAD + 84, y, ['Config', 'Docs', 'Parser', 'Release'], true).svg)
@@ -199,9 +188,9 @@ function pane(): string {
   const colW = (WIDTH - (SIDE_BY - 1) * TICKET_GAP) / SIDE_BY
   const columns = [
     // The pane's own buttons for an unsent ticket in each column (board-files.tsx), from the action definitions.
-    { title: 'In progress', tickets: progressTickets, glyphs: [UNSTART_ACTION, DONE_ACTION, STATUS_ACTION].map(action => action.glyph) },
-    { title: 'Queued', tickets: queuedTickets, glyphs: [REOPEN_ACTION, START_ACTION, DONE_ACTION, SEND_ACTION, STATUS_ACTION].map(action => action.glyph) },
-    { title: 'Open', tickets: openTickets, glyphs: [QUEUE_ACTION, START_ACTION, DONE_ACTION, SEND_ACTION, STATUS_ACTION].map(action => action.glyph) },
+    { title: 'In progress', tickets: progressTickets, glyphs: [UNSTART_ACTION, DONE_ACTION, CLOSE_ACTION, STATUS_ACTION].map(action => action.glyph) },
+    { title: 'Queued', tickets: queuedTickets, glyphs: [REOPEN_ACTION, START_ACTION, DONE_ACTION, CLOSE_ACTION, SEND_ACTION, STATUS_ACTION].map(action => action.glyph) },
+    { title: 'Open', tickets: openTickets, glyphs: [QUEUE_ACTION, START_ACTION, DONE_ACTION, CLOSE_ACTION, SEND_ACTION, STATUS_ACTION].map(action => action.glyph) },
   ]
   let bottom = y
   columns.forEach((column, c) => {
@@ -214,7 +203,7 @@ function pane(): string {
     cy += 24 + GAP
     for (const [item, id, category] of column.tickets) {
       const card = ticketSvg(item, view, colW, { id, category, isSent: false, actions: column.glyphs.length })
-      parts.push(place(card, x, cy), ticketButtons(card, x, cy, colW, column.glyphs))
+      parts.push(place(withButtons(card, column.glyphs), x, cy))
       cy += card.height + GAP
     }
     bottom = Math.max(bottom, cy)
@@ -232,7 +221,7 @@ setWidth(WIDTH)
 const files: Record<string, string> = {
   'top.svg': heroSvg(heroView).source,
   'orchestrator.svg': orchestratorSvg(entries).source,
-  'agents.svg': stack([timelineSvg(view, agents), agentSvg(orchestrator, view), withStop(agentSvg(agents[0]!, view), 'Running'), withStop(agentSvg(agents[1]!, view), 'Running')]),
+  'agents.svg': stack([timelineSvg(view, agents), agentSvg(orchestrator, view), agentSvg(agents[0]!, view), agentSvg(agents[1]!, view)]),
   'board.svg': board(),
   'pane.svg': pane(),
 }

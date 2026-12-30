@@ -21,7 +21,7 @@ test('a lone item whose reply never parses goes last, in three constructed state
   }
   expect(sizes).toEqual([60, 30, 15, 8, 4, 2, 1])
   expect(nextBatchSize(1, false)).toBe(1)
-  // Changed by (I4): a parsed reply doubles the size, up to SORT_BATCH, instead of resetting it.
+  // Changed by a parsed reply doubles the size, up to SORT_BATCH, instead of resetting it.
   expect(nextBatchSize(4, true)).toBe(8)
   expect(nextBatchSize(SORT_BATCH, true)).toBe(SORT_BATCH)
   expect(nextBatchSize(40, true)).toBe(SORT_BATCH)
@@ -77,7 +77,7 @@ test('addAloneTry counts failures of one text', () => {
   expect(addAloneTry({ text: 'x', count: 2 }, 'y')).toEqual({ text: 'y', count: 1 })
 })
 
-// ---------------------------------------------------------------- (J4)
+// ---------------------------------------------------------------- 
 
 /** Property: a failure that may be the items' fault (a throw, an HTTP 4xx) is told from a transport or capacity failure, which only waits. */
 test('isItemsFailure tells a failure the items may cause from a transport failure, in three states', () => {

@@ -71,7 +71,7 @@ test('renumberLines takes each new T ID from the claimed source, never the next 
 // ---------------------------------------------------------------- remainder (names in headings, the item check)
 
 /** Property: a name that would break its `## From` heading over lines is told apart from every name that cannot. */
-test('VJ-170N isUnsafeHeadingName refuses line breaks and control characters, and sectionText never writes one', () => {
+test('isUnsafeHeadingName refuses line breaks and control characters, and sectionText never writes one', () => {
   // The names, a carriage return, Unicode line and paragraph separators, NEL, a NUL at the end of the name.
   for (const name of ['mods/x/a\n- [ ] #T5 Ghost\n<!--.md', 'mods/y\n- [ ] #T5 Ghost\n<!--/TODO.md', 'a\r- [ ] #T5.md', 'a b.md', 'a b.md', 'a\u0085b.md', 'TODO.md\u0000']) {
     expect(isUnsafeHeadingName(name)).toBe(true)
@@ -103,8 +103,8 @@ test('keepsEveryItem refuses a lost item that an added one hides from the count'
 // ---------------------------------------------------------------- (format characters)
 
 /** Property: a name with a Unicode format character (a bidi override, a zero-width joiner) never stands in a `## From` heading. */
-test('L3R3-170X isUnsafeHeadingName refuses format characters', () => {
-  // The probe's name (U+202E and U+200D); a format character at the start (U+FEFF); one at the end (U+2066).
+test('isUnsafeHeadingName refuses format characters', () => {
+  // The name (U+202E and U+200D); a format character at the start (U+FEFF); one at the end (U+2066).
   for (const name of ['mods/x/a‮evil‍.md', '﻿TODO.md', 'TODO.md⁦']) {
     expect(isUnsafeHeadingName(name)).toBe(true)
     expect(() => sectionText(name, ['- [ ] #T1 x'], '\n')).toThrow()

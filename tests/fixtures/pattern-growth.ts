@@ -4,7 +4,7 @@
  * whether its work grows faster than the text: about 2 when linear, about 4 when quadratic.
  *
  * Step counts replaced the wall-clock ratio used before. A time ratio failed both ways: under load a
- * pause that landed on the large run flagged linear patterns, and the quadratic mutant M-V-2 (bearer
+ * pause that landed on the large run flagged linear patterns, and a quadratic mutant (bearer
  * `\s+["']?\s*`, 29.8 s on a 50k input) passed, as no input put a long run of spaces after its word.
  * The steps come from tests/fixtures/regex-steps.ts: a count that depends on the pattern and the text
  * only, so the same pattern gives the same answer on an idle machine and under 16 busy processes.
@@ -17,18 +17,17 @@ export const SHAPES: readonly string[] = ['a-', 'a.', 'mysql ', 'sshpass ', 'doc
 
 /**
  * The heads of the two-token inputs: a head once, then a long run of one unit. A pattern can be
- * quadratic only after a fixed start (`a://` then `x:` many times: mutant M-HI-1;
- * `authorization: bearer` then spaces: R6's M-V-2), and a run of one repeated unit never holds that
+ * quadratic only after a fixed start (`a://` then `x:` many times: the URL mutant;
+ * `authorization: bearer` then spaces: the bearer mutant), and a run of one repeated unit never holds that
  * start once with a long run after it.
  */
 export const HEADS: readonly string[] = ['a://', 'https://', 'a://b:', 'curl -u ', 'docker login ', 'sudo ', 'echo a | ', 'machine a ', 'net use ', '-----BEGIN ']
 
-/** The units a head is followed by. A space and a tab: a run of white space after a word (M-V-2). */
+/** The units a head is followed by. A space and a tab: a run of white space after a word (the bearer mutant). */
 export const RUNS: readonly string[] = ['x:', 'x', 'x ', 'a-', ':', '/', '@', ' ', '\t']
 
 /**
- * The runs of a digit, of each quote and of every other ASCII punctuation character (batch M, final-v1 M-D
- * and M-Q): a pattern quadratic on a run of digits (`--pin\s?\d+\d*`) or of quotes (`password=["']*["']*`)
+ * The runs of a digit, of each quote and of every other ASCII punctuation character (two mutants): a pattern quadratic on a run of digits (`--pin\s?\d+\d*`) or of quotes (`password=["']*["']*`)
  * passed the gate, as no input had such a run after the pattern's own start. Each comes after a head and
  * before TAIL, so the match fails at the run's end.
  */

@@ -1,4 +1,4 @@
-// Fault injection of the todo writes (from the R3-G and R3-H runners): each fs
+// Fault injection of the todo writes: each fs
 // call (stat, read, write) and each store call of one archive pass, and of one Consolidate press, fails in
 // turn; the retries then run with no fault. Engine tests of register.tsx, in a file of their own: the 150
 // runs would push register.test.tsx further past the 600 s limit of one test file.

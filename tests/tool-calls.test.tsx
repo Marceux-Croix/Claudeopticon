@@ -27,7 +27,7 @@ test('callDetail gives the native detail per tool, relative paths, one line, hid
   for (const command of ['curl --password hunter2 x', 'export TOKEN=abc', 'curl -H "Authorization: Bearer x" u', 'run --api_key k', 'echo SECRET=abc']) {
     expect(callDetail('Bash', { command }, 'x', root)).toBe('(hidden)')
   }
-  // (H5): a variable named SECRET holds no secret in the text, so `echo $SECRET` is shown now.
+  // a variable named SECRET holds no secret in the text, so `echo $SECRET` is shown now.
   expect(callDetail('Bash', { command: 'echo $SECRET' }, 'x', root)).toBe('echo $SECRET')
   expect(callDetail('Bash', { command: 'a'.repeat(1000) }, 'x', root)?.length).toBe(300)
 })
@@ -43,7 +43,7 @@ test('a secret is hidden behind a valid first line, past the detail limit, and i
   expect(callDetail('WebFetch', { url: 'https://user:hunter2@example.com/a' }, 'x', root)).toBe('(hidden)')
   expect(callDetail('Grep', { pattern: 'ghp_abcdefghijklmnopqrstuvwxyz', path: '/repo/a' }, 'x', root)).toBe('(hidden)')
   expect(callDetail('WebSearch', { query: 'api_key=hunter2' }, 'x', root)).toBe('(hidden)')
-  // (H5): a glob that names secret files holds no secret; a glob with a token shape does.
+  // a glob that names secret files holds no secret; a glob with a token shape does.
   expect(callDetail('Glob', { pattern: '**/ghp_abcdefghijklmnop*' }, 'x', root)).toBe('(hidden)')
   expect(callDetail('Glob', { pattern: '**/secret*' }, 'x', root)).toBe('**/secret*')
   expect(callDetail('WebFetch', { url: 'https://example.com/a' }, 'x', root)).toBe('https://example.com/a')

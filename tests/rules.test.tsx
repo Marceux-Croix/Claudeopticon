@@ -4,8 +4,8 @@ import { RULES, RULES_BLOCK, withRules } from '../hooks/rules'
 import { nextTicketIds } from '../hooks/ticket-ids'
 import { CHECKBOX, parseTodo } from '../hooks/todo-markdown'
 
-/** The README says the rules are about 4,900 characters (roughly 1,225 tokens): a rules text that grows or shrinks past 10% makes that figure stale. */
-test('the rules are about as long as the README says', () => {
+/** docs/rules-for-claude.md says the rules are about 4,900 characters (roughly 1,225 tokens): a rules text that grows or shrinks past 10% makes that figure stale. */
+test('the rules are about as long as the docs say', () => {
   expect(RULES.length).toBeGreaterThan(4900 * 0.9)
   expect(RULES.length).toBeLessThan(4900 * 1.1)
 })
@@ -65,7 +65,7 @@ test('the box forms the rules name are the ones the parser reads, and the forms 
 
 /**
  * Property: the rules tell Claude the ID forms the mod offers: 4 characters, and 5 when a 5-character ID is
- * in use (one `#T12345` tag gives `T12346` at once, batch M) or the 4-character ones run out.
+ * in use (one `#T12345` tag gives `T12346` at once) or the 4-character ones run out.
  */
 test('the rules allow the 5-character IDs the mod offers past T9ZZZ', () => {
   expect(RULES).toContain('the mod gives 5 (`#T10000`, `#T12346`) when a 5-character ID is in use or the 4-character ones run out')

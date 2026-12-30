@@ -5,11 +5,11 @@ import { hasSecret, HIDDEN, hideNormalizedSecretLines, hideSecretLines, hideSecr
 import { callDetail, callSummary, describeCall } from '../hooks/tool-calls'
 import { EXTRA_RUNS, inputsOf, LARGE, RATIO_MAX, SMALL, stepRatio, superlinear, unitsOf } from './fixtures/pattern-growth'
 import { stepCounter } from './fixtures/regex-steps'
-import { GLUED_PLAIN, GLUED_SECRET, J6_PLAIN, J6_SECRET, KEY_BODY, KEY_SECRET, L2_PLAIN, L2_SECRET, L3_PLAIN, L3_SECRET, M_PLAIN, M_SECRET, MORE_PLAIN, MORE_SECRET, N_PLAIN, N_SECRET, PLAIN, SECRET } from './fixtures/secret-corpus'
+import { GLUED_PLAIN, GLUED_SECRET, VARIANT_PLAIN, VARIANT_SECRET, KEY_BODY, KEY_SECRET, SPELLED_PLAIN, SPELLED_SECRET, ATTACHED_PLAIN, ATTACHED_SECRET, TOOL_PLAIN, TOOL_SECRET, MORE_PLAIN, MORE_SECRET, NAMED_PLAIN, NAMED_SECRET, PLAIN, SECRET } from './fixtures/secret-corpus'
 
 test('hideSecrets keeps the orchestrator detail rule', () => {
   expect(hideSecrets('ls -la')).toBe('ls -la')
-  // (H5): the word "secret" alone is no longer hidden, so `my secret` became `my secret=x`.
+  // the word "secret" alone is no longer hidden, so `my secret` became `my secret=x`.
   for (const text of ['x --password y', 'a token=b', 'Authorization: z', 'API_KEY=1', 'my secret=x']) {
     expect(hideSecrets(text)).toBe('(hidden)')
   }
@@ -42,7 +42,7 @@ const SECRET_COMMANDS = [
   'run --api_key k',
 ]
 
-// (H5): `echo $SECRET` moved here from SECRET_COMMANDS: it names a variable and holds no secret.
+// `echo $SECRET` moved here from SECRET_COMMANDS: it names a variable and holds no secret.
 const PLAIN_COMMANDS = ['echo $SECRET', 'npm test', 'ls -p', 'git log -p', 'mkdir -p /tmp/x', 'cp -pr a b', 'curl https://example.com/a?page=2', 'grep -rn "task-list" src', 'docker run image', 'git clone https://github.com/a/b.git', 'echo disk-usage']
 
 test('hideSecrets hides every secret form and keeps plain text', () => {
@@ -179,7 +179,7 @@ test('hideSecretLines hides only the lines with a secret, and keeps their #IDs',
 // ---------------------------------------------------------------- , the corpus
 
 test('every command of the secret corpus is hidden, in the detail and the title lines', () => {
-  const secrets = [...SECRET, ...MORE_SECRET, ...L2_SECRET, ...J6_SECRET, ...L3_SECRET, ...M_SECRET, ...N_SECRET, ...KEY_SECRET, ...GLUED_SECRET]
+  const secrets = [...SECRET, ...MORE_SECRET, ...SPELLED_SECRET, ...VARIANT_SECRET, ...ATTACHED_SECRET, ...TOOL_SECRET, ...NAMED_SECRET, ...KEY_SECRET, ...GLUED_SECRET]
   expect(secrets.length).toBeGreaterThanOrEqual(413)
   expect(secrets.filter(command => !hasSecret(command))).toEqual([])
   // Each view of a Bash call: its detail, its summary and its few words.
@@ -188,14 +188,14 @@ test('every command of the secret corpus is hidden, in the detail and the title 
 })
 
 test('every ordinary command of the corpus is shown as it is', () => {
-  const plain = [...PLAIN, ...MORE_PLAIN, ...L2_PLAIN, ...J6_PLAIN, ...L3_PLAIN, ...M_PLAIN, ...N_PLAIN, ...GLUED_PLAIN]
+  const plain = [...PLAIN, ...MORE_PLAIN, ...SPELLED_PLAIN, ...VARIANT_PLAIN, ...ATTACHED_PLAIN, ...TOOL_PLAIN, ...NAMED_PLAIN, ...GLUED_PLAIN]
   expect(plain.length).toBeGreaterThanOrEqual(425)
   expect(plain.filter(command => hasSecret(command))).toEqual([])
   expect(plain.filter(command => hideSecrets(command) !== command)).toEqual([])
 })
 
 /**
- * Property (batch M): the final-v1 misses are hidden on every surface (expdp user/pw@db, yarn
+ * Property: forms once missed are hidden on every surface (expdp user/pw@db, yarn
  * npmAuthToken, security unlock-keychain -p, Sybase isql -P), and their ordinary neighbors stay shown.
  */
 test('c001 expdp user/pw@db, yarn npmAuthToken, security unlock-keychain -p and isql -P are hidden; their neighbors shown', () => {
@@ -209,8 +209,8 @@ test('c001 expdp user/pw@db, yarn npmAuthToken, security unlock-keychain -p and 
   expect(hasSecret(`isql -Usa -P${pw}`)).toBe(true)
   expect(hasSecret(`impdp userid=sys/${pw}`)).toBe(true)
   // The excluded population: the same tools with no secret in the command.
-  expect(M_PLAIN.filter(command => hasSecret(command))).toEqual([])
-  expect(M_SECRET.filter(command => !hasSecret(command))).toEqual([])
+  expect(TOOL_PLAIN.filter(command => hasSecret(command))).toEqual([])
+  expect(TOOL_SECRET.filter(command => !hasSecret(command))).toEqual([])
 })
 
 test('sudo -S is hidden only as sudo\'s own option: behind a valid first command, at the end of its option run, and inside the commands the fix shows', () => {
@@ -243,17 +243,16 @@ test('the word secret, bearer, a key name and a flag value are shown, but a valu
 
 // ---------------------------------------------------------------- , step ratios (the earlier time ratios failed under load)
 
-// Step counts replaced the time ratios of these tests with step counts (tests/fixtures/pattern-growth.ts):
-// the same checks and the same states, at sizes a step counter runs in seconds (1.5k and 3k, twice
-// the text, where the time test used 10 times), so no load can fail or pass them.
-test('no secret pattern grows faster than its text: steps(3k) / steps(1.5k) stays under RATIO_MAX on inputs built from each pattern\'s words', { timeoutMs: 120_000 }, () => {
+// These tests count the steps a pattern takes (tests/fixtures/pattern-growth.ts), not the time, so a busy machine
+// does not change the count. They compare 1.5k and 3k characters of text. The full check is slow: its time limit is long.
+test('no secret pattern grows faster than its text: steps(3k) / steps(1.5k) stays under RATIO_MAX on inputs built from each pattern\'s words', { timeoutMs: 900_000 }, () => {
   expect(SMALL).toBe(1_500)
   expect(LARGE).toBe(3_000)
   // Each pattern gets inputs from its own start words and tool names, not only the shared shapes.
   expect(unitsOf(SECRET_PATTERNS.find(re => re.source.includes('sudo'))!)).toContain('sudo ')
-  // Two-token inputs: a URL start once, then a long run (mutant M-HI-1).
+  // Two-token inputs: a URL start once, then a long run (a mutant).
   expect(inputsOf(SECRET_PATTERNS[0]!)).toContainEqual({ head: 'a://', unit: 'x:' })
-  // A word pair of the pattern as a head, then a run of spaces (M-V-2).
+  // A word pair of the pattern as a head, then a run of spaces.
   expect(inputsOf(SECRET_PATTERNS.find(re => re.source.includes('authorization'))!)).toContainEqual({ head: 'authorization: bearer', unit: ' ' })
   expect(superlinear(SECRET_PATTERNS)).toEqual([])
 })
@@ -266,7 +265,7 @@ function mutant(find: string, from: string, to: string): RegExp {
   return new RegExp(re.source.split(from).join(to), re.flags)
 }
 
-/** M-V-2: the bearer value after `\s+["']?\s*`, 29.8 s on a 50k input, which the time ratio passed. */
+/** The bearer mutant: the value after `\s+["']?\s*`, 29.8 s on a 50k input, which the time ratio passed. */
 const bearerMutant = (): RegExp => mutant('authorization', `(?:bearer|basic|token|digest|bot|negotiate|ntlm)\\s{1,5}["']?[^\\s"']|`, `(?:bearer|basic|token|digest|bot|negotiate|ntlm)\\s+["']?\\s*[^\\s"']|`)
 
 test('the step check catches each quadratic mutant the fixed budget and the time ratio let pass', { timeoutMs: 120_000 }, () => {
@@ -276,25 +275,25 @@ test('the step check catches each quadratic mutant the fixed budget and the time
     ['the sudo reach made unbounded', /(?:^|[^\w.-])(?:sudo)\s(?:[^\n|;&]*\s)?(?:-[a-zA-Z]{0,4}S|--stdin)/],
     ['a tool reach made unbounded', mutant('docker|podman', '{0,200}', '*')],
     ['a JWT head made unbounded', mutant('eyJ', '{8,300}', '{8,}')],
-    // Verifier HI's M-HI-1: the URL user part takes colons and both parts are unbounded. Quadratic only after `a://`.
+    // The URL user part takes colons and both parts are unbounded. Quadratic only after `a://`.
     ['a URL user part made unbounded, with colons', mutant(':\\/\\/[^\\s/:@?#]{0,200}:', '[^\\s/:@?#]{0,200}:[^\\s/@?#]{1,200}@', '[^\\s/@?#]*:[^\\s/@?#]+@')],
-    ['the bearer value made unbounded (M-V-2)', bearerMutant()],
+    ['the bearer value made unbounded', bearerMutant()],
   ]
   for (const [name, re] of mutants) {
     expect([name, superlinear([re], SMALL, LARGE, true).length]).toEqual([name, 1])
   }
-  // M-V-2 is caught on the head-plus-space input added later, the input no earlier list had.
+  // The bearer mutant is caught on the head-plus-space input added later, the input no earlier list had.
   expect(superlinear([bearerMutant()], SMALL, LARGE, true)[0]).toContain('"authorization: bearer" + " "')
   // A linear pattern on the same sizes passes.
   expect(superlinear([SECRET_PATTERNS.find(re => re.source.includes('eyJ'))!])).toEqual([])
 })
 
 /**
- * Property (batch M): the step gate sees a pattern that is quadratic on a run of digits or of quotes after
- * its own start: the final-v1 mutants M-D (`\d+\d*` in a --pin pattern) and M-Q (`["']*["']*` in a
- * password pattern), 458 ms on a 20k run, which passed every earlier input. And on a run of any ASCII punctuation.
+ * Property: the step gate sees a pattern that is quadratic on a run of digits or of quotes after
+ * its own start: the mutants `\d+\d*` in a --pin pattern and `["']*["']*` in a
+ * password pattern, 458 ms on a 20k run, which passed every earlier input. And on a run of any ASCII punctuation.
  */
-test('m087 the step check catches the digit-run and quote-run mutants, and a run of any ASCII punctuation', { timeoutMs: 120_000 }, () => {
+test('the step check catches the digit-run and quote-run mutants, and a run of any ASCII punctuation', { timeoutMs: 120_000 }, () => {
   const md = /(?:^|\s)--pin\s{0,5}=?\s{0,5}["']?\d+\d*["']?(?:\s|$)/
   const mq = /(?:^|\s)password=["']*["']*[A-Za-z0-9]/
   // The defect behind a valid first case: each mutant is caught, on its own start and its own run.
@@ -310,7 +309,7 @@ test('m087 the step check catches the digit-run and quote-run mutants, and a run
     return superlinear([new RegExp(`(?:^|\\s)key=${c}*${c}*[a-z]`)], SMALL, LARGE, true).length !== 1
   })
   expect(missed).toEqual([])
-  // final2: a word, then `:` or `=`, then a long run of spaces (the COLON mutant).
+  // a word, then `:` or `=`, then a long run of spaces (the COLON mutant).
   expect(superlinear([/password\s{0,5}:\s*\s*[a-z]/i], SMALL, LARGE, true)[0]).toContain('"password:" + " "')
   expect(superlinear([/token=\s*\s*[a-z]/i], SMALL, LARGE, true)[0]).toContain('"token=" + " "')
   // The linear forms of the same patterns pass.
@@ -364,7 +363,7 @@ test('the step ratio: a linear pattern stays near 2, a quadratic one near 4, the
 })
 
 test('the step counter agrees with RegExp.test for every pattern on every corpus command', { timeoutMs: 120_000 }, () => {
-  const commands = [...SECRET, ...PLAIN, ...MORE_SECRET, ...MORE_PLAIN, ...L2_SECRET, ...L2_PLAIN, ...J6_SECRET, ...J6_PLAIN, ...L3_SECRET, ...L3_PLAIN, ...M_SECRET, ...M_PLAIN, ...KEY_SECRET]
+  const commands = [...SECRET, ...PLAIN, ...MORE_SECRET, ...MORE_PLAIN, ...SPELLED_SECRET, ...SPELLED_PLAIN, ...VARIANT_SECRET, ...VARIANT_PLAIN, ...ATTACHED_SECRET, ...ATTACHED_PLAIN, ...TOOL_SECRET, ...TOOL_PLAIN, ...KEY_SECRET]
   const wrong: string[] = []
   for (const re of SECRET_PATTERNS) {
     const count = stepCounter(re)
@@ -384,8 +383,8 @@ test('the step counter agrees with RegExp.test for every pattern on every corpus
 // ---------------------------------------------------------------- , secret forms
 
 test('every secret form of the second corpus is hidden, and every plain neighbor shown', () => {
-  expect(L2_SECRET.filter(command => !hasSecret(command))).toEqual([])
-  expect(L2_PLAIN.filter(command => hasSecret(command))).toEqual([])
+  expect(SPELLED_SECRET.filter(command => !hasSecret(command))).toEqual([])
+  expect(SPELLED_PLAIN.filter(command => hasSecret(command))).toEqual([])
 })
 
 test('a new form is hidden behind a valid first command, at the far end of its reach, and next to the plain form the fix shows', () => {
@@ -415,7 +414,7 @@ test('a PEM private key hides each line of its block in long text, and the lines
   expect(hideSecretLines('-----BEGIN PUBLIC KEY-----\nMIIBIj')).toBe('-----BEGIN PUBLIC KEY-----\nMIIBIj')
 })
 
-// ---------------------------------------------------------------- , the flag-value guard (mutant M01)
+// ---------------------------------------------------------------- , the flag-value guard
 
 test('a flag value after a secret name is shown, and a real value next to it is hidden', () => {
   // State 1: the flag words the VALUE rule names, after a long and a short secret name.
@@ -445,12 +444,12 @@ test('a #word after a space, a bracket or a comma on a hidden line is dropped un
   expect(hideNormalizedSecretLines('fix #t0037 #t1 with mysqlpwd=hunter2xyz #hunter2')).toBe('(hidden) #t0037 #t1')
 })
 
-// ---------------------------------------------------------------- R6's corpus, attached options, continued lines
+// ---------------------------------------------------------------- a second corpus, attached options, continued lines
 
 const PW3 = 'Zebra9Quill'
 
 test('an attached short option is hidden for each tool whose parser takes one', () => {
-  // R6's twelve attached forms (attached.ts), and the spaced form of each.
+  // Twelve attached forms, and the spaced form of each.
   const forms = [`az login -u bob -p${PW3}`, `sqlcmd -S h -U sa -P${PW3}`, `bcp t out f -U sa -P${PW3}`, `ldapsearch -x -D cn=a -w${PW3}`, `cqlsh -u bob -p${PW3} h`, `twine upload -u bob -p${PW3} dist/*`, `doctl auth init -t${PW3}`, `http -abob:${PW3} https://x`, `influx query -t${PW3} 'q'`, `gh secret set X -b${PW3}`, `curl -ubob:${PW3} https://x`, `redis-cli -a${PW3} ping`]
   for (const form of forms) {
     // The spaced form: a space after the option's letter.
@@ -477,11 +476,11 @@ test('an attached option is hidden behind a valid first command, at the far end 
 })
 
 test('every form of the earlier and later corpora is hidden, and every ordinary neighbor shown', () => {
-  expect(J6_SECRET.length).toBe(40)
-  expect(L3_SECRET.length).toBe(40)
-  expect([...J6_SECRET, ...L3_SECRET].filter(command => !hasSecret(command))).toEqual([])
-  expect([...J6_PLAIN, ...L3_PLAIN].filter(command => hasSecret(command))).toEqual([])
-  // R6's ten positional and stdin forms (l3-corpus.ts), by name.
+  expect(VARIANT_SECRET.length).toBe(40)
+  expect(ATTACHED_SECRET.length).toBe(40)
+  expect([...VARIANT_SECRET, ...ATTACHED_SECRET].filter(command => !hasSecret(command))).toEqual([])
+  expect([...VARIANT_PLAIN, ...ATTACHED_PLAIN].filter(command => hasSecret(command))).toEqual([])
+  // Ten positional and stdin forms, by name.
   for (const command of [`mysqladmin -u root password ${PW3}`, `smbclient //srv/share ${PW3} -U bob`, `p4 -u bob -P ${PW3} sync`, `ncftp -u bob -p ${PW3} ftp.example`, `ftp -n ftp.example <<< "user bob ${PW3}"`, `echo -n ${PW3} | docker secret create db_pw -`, `wrangler secret put API_KEY <<< ${PW3}`, `vercel env add API_TOKEN production <<< ${PW3}`, `doppler secrets set PAY_KEY ${PW3}`, `ansible-vault view --vault-password-file <(echo ${PW3}) vault.yml`]) {
     expect([command, hasSecret(command)]).toEqual([command, true])
   }
@@ -515,15 +514,15 @@ test('PGP, PuTTY, SSH2 key blocks and age keys are hidden, each body line too, a
   expect(hasSecret('---- BEGIN SSH2 PUBLIC KEY ----\nAAAAB3NzaC1yc2E')).toBe(false)
 })
 
-test('a key type of two or three words before PRIVATE KEY still opens a block (kills N34)', () => {
-  // N34 cut the words before PRIVATE KEY to one: these types have two and three.
+test('a key type of two or three words before PRIVATE KEY still opens a block', () => {
+  // A mutant that cuts the words before PRIVATE KEY to one passes unless these are tested: the types have two and three.
   for (const begin of ['---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----', '-----BEGIN DSA ENCRYPTED PRIVATE KEY-----', '-----BEGIN A B C PRIVATE KEY-----']) {
     expect([begin, hideSecretLines(`${begin}\n${KEY_BODY}\nafter`)]).toEqual([begin, `${HIDDEN}\n${HIDDEN}\n${HIDDEN}`])
   }
 })
 
 test('a command continued with a backslash is checked as one line, in steps, claims, titles and descriptions', () => {
-  // R6's four continued commands (l3-corpus.ts), and the step, claim, title and description of cont-step.ts.
+  // Four continued commands, and a step, claim, title and description.
   const cmd = `mysql -h db -u root \\\n  -p${PW3} app`
   expect(hasSecret(cmd)).toBe(true)
   expect(readProgress({ done: 1, total: 2, step: `run ${cmd}` })?.step).toBe(`${HIDDEN}\n${HIDDEN}`)
@@ -541,7 +540,7 @@ test('a command continued with a backslash is checked as one line, in steps, cla
 })
 
 test('a .pgpass line is hidden only as a whole token of five fields: MAC addresses, IPv6 and times stay shown', () => {
-  // The and R6's ordinary commands (fp3.ts).
+  // Ordinary commands.
   for (const text of ['sudo ifconfig en0 ether 00:11:22:33:44:55', 'ip link set dev eth0 address 02:42:ac:11:00:02', 'ping6 2001:4860:4860:0000:0000:0000:0000:8888', 'arp -s 10.0.0.9 00:1a:2b:3c:4d:5e', 'echo 12:30:45:67:89', 'ping6 fe80:0:0:0:200:f8ff:fe21:67cf%en0']) {
     expect([text, hasSecret(text)]).toEqual([text, false])
   }
@@ -597,8 +596,8 @@ test('both paths keep only an ID the mod gives a value: at most 6 characters aft
   expect(hideSecretLines('PW=x #T9ZZZZ')).toBe(HIDDEN)
 })
 
-test('a # glued to a secret in normalized text is not kept as an ID (kills N31)', () => {
-  // N31 took out the lookbehind of KEPT_NORMALIZED_ID: `-p#t0037` would keep `#t0037`.
+test('a # glued to a secret in normalized text is not kept as an ID', () => {
+  // Without the lookbehind of KEPT_NORMALIZED_ID, `-p#t0037` would keep `#t0037`.
   expect(hideNormalizedSecretLines('mysql -p#t0037 db')).toBe(HIDDEN)
   expect(hideNormalizedSecretLines('export pw=x#t0042')).toBe(HIDDEN)
   expect(hideNormalizedSecretLines('mysql -px #t0037')).toBe(`${HIDDEN} #t0037`)
@@ -647,7 +646,7 @@ test('a long option with a glued or camelCase secret word is hidden: behind a va
 
 /** Property: curl's proxy user and certificate passwords, Redis AUTH and requirepass, presigned AWS URLs, the Azure Functions key header and the Docker Hub, Google OAuth, Mailgun and Twilio token shapes are secrets. */
 test('the curl, Redis, AWS URL, Azure Functions header and token-shape forms are hidden: behind a valid first part, at the end of the text, and next to the forms that stay shown', () => {
-  for (const text of N_SECRET.slice(14)) {
+  for (const text of NAMED_SECRET.slice(14)) {
     expect([text, hasSecret(text)]).toEqual([text, true])
   }
   // State 1: behind a valid first part of the same command.
